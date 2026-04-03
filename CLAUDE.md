@@ -1,10 +1,10 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 # Sympto — Community Illness Heatmap
 
-## What This Is
-
-Anonymous crowdsourced illness reporting map for Montreal.
-Users report symptoms in 4 taps (no account needed). Reports appear
-on a live heatmap showing what's going around in their neighborhood.
+Anonymous crowdsourced illness reporting map for Montreal. Users report symptoms in 4 taps (no account needed). Reports appear on a live heatmap showing what's going around in their neighborhood.
 
 ## Tech Stack
 
@@ -13,11 +13,32 @@ on a live heatmap showing what's going around in their neighborhood.
 - Hosting: Vercel
 - Map tiles: Stadia Maps (free tier)
 
+## Dev Commands
+
+```bash
+npm run dev        # start Next.js dev server
+npm run build      # production build
+npm run lint       # ESLint
+npm run type-check # tsc --noEmit (if configured)
+```
+
+Environment: copy `.env.example` to `.env.local` and fill in `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `STADIA_MAPS_API_KEY`.
+
+## Architecture
+
+**Report flow:** Mobile user submits 4-tap form → `POST /api/report` → location fuzzed ±200m server-side → inserted into Supabase `reports` table (PostGIS point) → Supabase Realtime pushes update → all connected clients re-render heatmap layer.
+
+**Map rendering:** MapLibre GL fetches `/api/heatmap` (GeoJSON endpoint) on load and on Realtime events. The heatmap layer weights points by recency. No server-side tile rendering — client-side only.
+
+**No auth, no sessions.** Every request is anonymous. The API routes must never log IPs or any PII.
+
+**PostGIS dependency:** Radius queries and location fuzzing live in `lib/queries.ts`. All geo logic goes there — do not inline raw SQL elsewhere.
+
 ## Key Constraints
 
 - Zero PII — no accounts, no device IDs, no exact addresses
-- Location stored as PostGIS point with ±200m fuzzing
-- No care recommendations — we show data, not medical advice
+- Location stored as PostGIS point with ±200m fuzzing applied in `app/api/report`
+- No care recommendations — display data only, never suggest treatments
 - Scoped to Montreal for the demo
 - Must work on mobile
 
@@ -29,10 +50,10 @@ on a live heatmap showing what's going around in their neighborhood.
 
 ## File Ownership
 
-- Seb: supabase/, lib/, app/api/, types/
-- Cedric: app/ (UI), components/, public/
-- Shared (coordinate first): package.json, .env.example, README.md
+- **Seb:** `supabase/`, `lib/`, `app/api/`, `types/`
+- **Cedric:** `app/` (UI pages/layout), `components/`, `public/`
+- **Shared (coordinate first):** `package.json`, `.env.example`, `README.md`, `tailwind.config.ts`, `next.config.ts`
 
 ## Repo Rules
 
-Always follow .claude/rules/git-workflow.md before touching Git.
+Always follow `.claude/rules/git-workflow.md` before touching Git. Key points: never push to `main` directly, use `feature/<short-description>` branches, stage specific files only (never `git add .`).
