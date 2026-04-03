@@ -1,0 +1,36 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-04-03T23:09:41.462Z",
+  "phase": "init",
+  "phase_name": "new-project initialization",
+  "phase_dir": ".planning",
+  "plan": 0,
+  "task": 0,
+  "total_tasks": 9,
+  "status": "paused",
+  "completed_tasks": [
+    {"id": 0, "name": "Run gsd-tools init check", "status": "done"},
+    {"id": 1, "name": "Read workflow + templates", "status": "done"},
+    {"id": 2, "name": "Open questioning conversation", "status": "done"}
+  ],
+  "remaining_tasks": [
+    {"id": 3, "name": "Complete questioning / gather project context", "status": "not_started"},
+    {"id": 4, "name": "Write .planning/PROJECT.md", "status": "not_started"},
+    {"id": 5, "name": "Collect workflow preferences (config.json)", "status": "not_started"},
+    {"id": 6, "name": "Run research agents (optional)", "status": "not_started"},
+    {"id": 7, "name": "Write .planning/REQUIREMENTS.md", "status": "not_started"},
+    {"id": 8, "name": "Write .planning/ROADMAP.md", "status": "not_started"}
+  ],
+  "blockers": [],
+  "human_actions_pending": [
+    {
+      "action": "Answer the opening question: 'What do you want to build?'",
+      "context": "The new-project questioning stage is open and waiting for the user's response to kick off deep questioning.",
+      "blocking": true
+    }
+  ],
+  "decisions": [],
+  "uncommitted_files": [],
+  "next_action": "Run /gsd:resume-work (or /gsd:new-project) and answer 'What do you want to build?' to continue the questioning stage",
+  "context_notes": "Greenfield project. No source code exists yet. CLAUDE.md describes Sympto — anonymous illness heatmap for Montreal (Next.js + Supabase + MapLibre GL). gsd-tools init confirmed: no existing code, no planning dir, git initialized. Workflow was at the open questioning prompt."
+}
