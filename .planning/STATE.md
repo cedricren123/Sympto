@@ -5,11 +5,11 @@
 See: .planning/PROJECT.md (updated 2026-04-04)
 
 **Core value:** A Montreal resident opens the app, sees a live heatmap of nearby illness reports, and can submit their own in under 30 seconds — no login, no personal data.
-**Current focus:** Phase 1 — Database, API & Data Foundation
+**Current focus:** Phase 1 — Database Foundation
 
 ## Current Position
 
-- **Phase:** 1 of 3 — Database, API & Data Foundation
+- **Phase:** 1 of 5 — Database Foundation
 - **Plan:** Not started
 - **Status:** Ready to plan
 

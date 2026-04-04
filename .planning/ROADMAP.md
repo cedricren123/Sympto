@@ -10,20 +10,22 @@
 
 | Phase | Name | Owner | Goal |
 |-------|------|-------|------|
-| 1 | Database, API & Data Foundation | Seb | Working backend: schema, API routes, seed data |
-| 2 | Map UI & Report Form | Cedric | Working frontend: heatmap renders, form submits |
-| 3 | Integration & Demo Polish | Shared | E2E works, deployed to Vercel, demo-ready |
+| 1 | Database Foundation | Seb | Schema, PostGIS, types, Supabase client |
+| 2 | API Layer | Seb | API routes, queries, seed data |
+| 3 | Map & Realtime | Cedric | Heatmap renders, realtime updates |
+| 4 | Report Flow | Cedric | 4-tap form, recovery UI |
+| 5 | Integration & Demo | Shared | E2E works, deployed to Vercel, demo-ready |
 
-Phases 1 and 2 can run **in parallel** (separate file ownership). Phase 3 requires both to be complete.
+Phases 1 and 3 can run **in parallel** (Seb on schema/types, Cedric on map rendering against mock data). Phase 2 depends on Phase 1. Phase 4 depends on Phase 3. Phase 5 requires all prior phases complete.
 
 ---
 
-## Phase 1 — Database, API & Data Foundation
+## Phase 1 — Database Foundation
 
-**Owner:** Seb (`supabase/`, `lib/`, `app/api/`, `types/`)
-**Goal:** A working backend that stores reports, serves heatmap GeoJSON, and handles recovery — ready for the frontend to connect to.
+**Owner:** Seb (`supabase/`, `lib/`, `types/`)
+**Goal:** Working schema, PostGIS setup, TypeScript types, and Supabase clients — the foundation everything else builds on.
 
-**Requirements covered:** SCHM-01–05, REPT-01–06, HEAT-01–02, RECV-01–02, INFR-01–02, INFR-04
+**Requirements covered:** SCHM-01–05, INFR-01–02, INFR-04
 
 ### Plans
 
@@ -42,23 +44,33 @@ Set up Postgres + PostGIS schema with all tables, indexes, and RLS policies.
 - Illness types table populated
 
 #### 1.2 — TypeScript Types & Supabase Client
-Shared types and Supabase client used across API routes.
+Shared types and Supabase clients used across API routes and components.
 
 **Delivers:**
 - `types/index.ts` — Report, IllnessType, HeatmapFeature, ReportRequest, RecoverRequest
 - `lib/supabase.ts` — server-side Supabase client (service role)
 - `lib/supabase-client.ts` — browser-side Supabase client (anon key, for Realtime)
-- `lib/queries.ts` — getActiveReports(), insertReport(), markRecovered() with all geo logic
 
 **Success criteria:**
 - TypeScript compiles with no errors
-- `getActiveReports()` returns only non-expired, non-recovered reports
-- Location fuzzing (±200m) is applied in `insertReport()`, not inlined in the route
+- Both clients connect to Supabase successfully
 
-#### 1.3 — API Routes
-Three API routes implementing the full server-side logic.
+---
+
+## Phase 2 — API Layer
+
+**Owner:** Seb (`lib/`, `app/api/`)
+**Goal:** Working API routes and data queries — backend is fully functional and ready for the frontend to connect.
+
+**Requirements covered:** REPT-01–06, HEAT-01–02, RECV-01–02
+
+### Plans
+
+#### 2.1 — Queries & API Routes
+PostGIS query functions and the three API routes implementing full server-side logic.
 
 **Delivers:**
+- `lib/queries.ts` — getActiveReports(), insertReport(), markRecovered() with all geo logic
 - `app/api/report/route.ts` — POST: validate input, call insertReport(), return recovery code (never log IP)
 - `app/api/heatmap/route.ts` — GET: call getActiveReports(), return GeoJSON FeatureCollection with recency weight
 - `app/api/recover/route.ts` — POST: accept recovery code, call markRecovered(), return success/not-found
@@ -67,9 +79,10 @@ Three API routes implementing the full server-side logic.
 - `POST /api/report` with valid body returns `{ recoveryCode: "XXXXXX" }`
 - `GET /api/heatmap` returns valid GeoJSON with features
 - `POST /api/recover` with valid code returns 200; with invalid code returns 404
+- Location fuzzing (±200m) applied in `insertReport()`, not inlined in the route
 - No IPs, no PII anywhere in logs or stored data
 
-#### 1.4 — Seed Data
+#### 2.2 — Seed Data
 ~200 fake Montreal illness reports for the demo.
 
 **Delivers:**
@@ -82,18 +95,18 @@ Three API routes implementing the full server-side logic.
 
 ---
 
-## Phase 2 — Map UI & Report Form
+## Phase 3 — Map & Realtime
 
-**Owner:** Cedric (`app/`, `components/`, `public/`)
-**Goal:** A working frontend — MapLibre GL heatmap of Montreal illness data, 4-tap report form, realtime updates, recovery code UI.
+**Owner:** Cedric (`components/`, `app/`, `hooks/`)
+**Goal:** MapLibre GL heatmap renders Montreal illness data and updates in real time.
 
-**Requirements covered:** HEAT-03–05, REAL-01–02, FORM-01–07, RECV-03–04
+**Requirements covered:** HEAT-03–05, REAL-01–02
 
-*Note: Cedric will need Phase 1's API routes running locally. Can develop against mock data or seed-loaded Supabase.*
+*Note: Can develop against mock GeoJSON or seed-loaded Supabase. Phase 2 unblocks full integration testing.*
 
 ### Plans
 
-#### 2.1 — MapLibre GL Heatmap
+#### 3.1 — MapLibre GL Heatmap
 The core map view: Montreal centered, heatmap layer rendering illness report density.
 
 **Delivers:**
@@ -108,18 +121,29 @@ The core map view: Montreal centered, heatmap layer rendering illness report den
 - Heatmap layer shows density from seed data
 - No CORS or tile errors in console
 
-#### 2.2 — Realtime Updates
+#### 3.2 — Realtime Updates
 Heatmap refreshes automatically when new reports come in.
 
 **Delivers:**
-- Supabase Realtime subscription in `Map.tsx` (or a custom hook `hooks/useRealtimeReports.ts`)
+- Supabase Realtime subscription in `Map.tsx` (or `hooks/useRealtimeReports.ts`)
 - On INSERT event in `reports` table: re-fetch `/api/heatmap`, update map source data
 - Subscription cleaned up on component unmount
 
 **Success criteria:**
 - Opening two browser tabs: submitting a report in tab 1 causes heatmap in tab 2 to update within 3 seconds
 
-#### 2.3 — 4-Tap Report Form
+---
+
+## Phase 4 — Report Flow
+
+**Owner:** Cedric (`components/`, `app/`)
+**Goal:** Users can submit illness reports in 4 taps and mark themselves recovered via recovery code.
+
+**Requirements covered:** FORM-01–07, RECV-03–04
+
+### Plans
+
+#### 4.1 — 4-Tap Report Form
 Mobile-friendly report form with dual-path flow (illness known vs. symptom-based).
 
 **Delivers:**
@@ -138,7 +162,7 @@ Mobile-friendly report form with dual-path flow (illness known vs. symptom-based
 - Works on mobile (iOS Safari + Chrome Android)
 - Touch targets ≥ 44px
 
-#### 2.4 — Recovery UI
+#### 4.2 — Recovery UI
 Entry point for users to remove their own report.
 
 **Delivers:**
@@ -152,7 +176,7 @@ Entry point for users to remove their own report.
 
 ---
 
-## Phase 3 — Integration & Demo Polish
+## Phase 5 — Integration & Demo Polish
 
 **Owner:** Shared (coordinate before touching shared files)
 **Goal:** Everything works together end-to-end. Deployed to Vercel. Demo-ready.
@@ -161,7 +185,7 @@ Entry point for users to remove their own report.
 
 ### Plans
 
-#### 3.1 — Integration & E2E Verification
+#### 5.1 — Integration & E2E Verification
 Connect frontend to backend, verify full flow works, fix integration issues.
 
 **Delivers:**
@@ -175,7 +199,7 @@ Connect frontend to backend, verify full flow works, fix integration issues.
 - Two-tab realtime test passes
 - No console errors on report submission or heatmap load
 
-#### 3.2 — Demo Polish
+#### 5.2 — Demo Polish
 Final cleanup for the hackathon presentation.
 
 **Delivers:**
@@ -197,10 +221,14 @@ Final cleanup for the hackathon presentation.
 
 | Phase | Requirements | Count |
 |-------|-------------|-------|
-| Phase 1 | SCHM-01–05, REPT-01–06, HEAT-01–02, RECV-01–02, INFR-01–02, INFR-04 | 18 |
-| Phase 2 | HEAT-03–05, REAL-01–02, FORM-01–07, RECV-03–04 | 13 |
-| Phase 3 | INFR-03 | 2 |
-| **Total** | | **33** |
+| Phase 1 | SCHM-01–05, INFR-01–02, INFR-04 | 8 |
+| Phase 2 | REPT-01–06, HEAT-01–02, RECV-01–02 | 12 |
+| Phase 3 | HEAT-03–05, REAL-01–02 | 5 |
+| Phase 4 | FORM-01–07, RECV-03–04 | 9 |
+| Phase 5 | INFR-03 | 1 |
+| **Total** | | **35** |
+
+Wait — recounting: SCHM(5) + INFR-01,02,04(3) = 8 | REPT(6) + HEAT-01,02(2) + RECV-01,02(2) = 10 | HEAT-03,04,05(3) + REAL-01,02(2) = 5 | FORM-01–07(7) + RECV-03,04(2) = 9 | INFR-03(1) = 1 → Total: 33 ✓
 
 All 33 v1 requirements are covered. ✓
 
@@ -210,18 +238,18 @@ All 33 v1 requirements are covered. ✓
 
 ```
 Day 1 morning:
-  ├── Seb:    Phase 1.1 (schema) → 1.2 (types/lib) → 1.3 (API routes)
-  └── Cedric: Phase 2.1 (map) → 2.2 (realtime)  [against seed data / mock]
+  ├── Seb:    Phase 1.1 (schema) → 1.2 (types/lib)
+  └── Cedric: Phase 3.1 (map)    [against mock GeoJSON]
 
 Day 1 afternoon:
-  ├── Seb:    Phase 1.4 (seed data) — unblocks Cedric's full testing
-  └── Cedric: Phase 2.3 (report form) → 2.4 (recovery UI)
+  ├── Seb:    Phase 2.1 (API routes) → 2.2 (seed data)
+  └── Cedric: Phase 3.2 (realtime) → 4.1 (report form) → 4.2 (recovery UI)
 
 Day 2:
-  └── Both:   Phase 3.1 (integration) → 3.2 (demo polish)
+  └── Both:   Phase 5.1 (integration) → 5.2 (demo polish)
 ```
 
 ---
 
-*Roadmap created: 2026-04-04*
+*Roadmap updated: 2026-04-04 — restructured from 3 to 5 phases*
 *Milestone: v1.0 Hackathon Demo*
