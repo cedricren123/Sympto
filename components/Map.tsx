@@ -145,6 +145,8 @@ export default function HeatMapView() {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
   const heatLayerRef = useRef<HeatLayer | null>(null);
+  const youAreHereRef = useRef<import("leaflet").Marker | null>(null);
+  const gpsWatchIdRef = useRef<number | null>(null);
   const [sidePanelOpen, setSidePanelOpen] = useState(false);
   const [statsView, setStatsView] = useState<StatsView>("daily");
   const [recoveryCode, setRecoveryCode] = useState("");
@@ -261,6 +263,36 @@ export default function HeatMapView() {
         }
       });
 
+      // "You are here" pulsing dot — silent GPS watch, no auto-fly
+      const youAreHereIcon = L.divIcon({
+        className: "",
+        html: '<div class="you-are-here-dot"></div>',
+        iconSize: [16, 16],
+        iconAnchor: [8, 8],
+      });
+
+      gpsWatchIdRef.current = navigator.geolocation.watchPosition(
+        (position) => {
+          if (!isActive || !mapInstance) return;
+          const { latitude, longitude } = position.coords;
+          if (youAreHereRef.current) {
+            youAreHereRef.current.setLatLng([latitude, longitude]);
+          } else {
+            const dot = L.marker([latitude, longitude], {
+              icon: youAreHereIcon,
+              interactive: false,
+              zIndexOffset: -1,
+            });
+            dot.addTo(mapInstance);
+            youAreHereRef.current = dot;
+          }
+        },
+        () => {
+          // Geolocation denied — fail silently, no dot shown
+        },
+        { enableHighAccuracy: true }
+      );
+
       return () => {
         mapInstance?.off("dragend", handleDragEnd);
         window.removeEventListener("resize", handleResize);
@@ -281,6 +313,11 @@ export default function HeatMapView() {
 
     return () => {
       isActive = false;
+      if (gpsWatchIdRef.current !== null) {
+        navigator.geolocation.clearWatch(gpsWatchIdRef.current);
+        gpsWatchIdRef.current = null;
+      }
+      youAreHereRef.current = null;
       cleanupListeners?.();
       heatLayer?.remove();
       heatLayerRef.current = null;
