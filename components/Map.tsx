@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import maplibregl, { GeoJSONSource, LngLatBoundsLike } from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
 
 const MONTREAL_CENTER: [number, number] = [-73.5674, 45.5019];
 const MONTREAL_ZOOM = 11;
