@@ -40,6 +40,6 @@
     "command": "node .claude/hooks/gsd-statusline.js"
   },
   "permissions": {
-    "allow": ["Bash(git:*)", "Bash(gh:*)"]
+    "allow": ["Bash(git:*)", "Bash(gh:*)", "mcp__supabase__*"]
   }
 }
