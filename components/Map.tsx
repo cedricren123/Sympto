@@ -7,6 +7,7 @@ import {
   ChartColumnIncreasing,
   Clock3,
   FilterX,
+  Hospital,
   MapPinned,
   ShieldCheck,
   Stethoscope,
@@ -45,6 +46,22 @@ const FALLBACK_ILLNESSES = ["Cold", "Flu", "Gastro", "COVID", "Other"];
 const UNKNOWN_ILLNESS_LABEL = "Unspecified symptoms";
 const MILLIS_PER_DAY = 1000 * 60 * 60 * 24;
 const USE_MOCK_DATA = process.env.NEXT_PUBLIC_USE_MOCK_HEATMAP === "true";
+
+const MONTREAL_HOSPITALS = [
+  { name: "Montreal General Hospital", lat: 45.4975, lng: -73.5877 },
+  { name: "Royal Victoria Hospital (MUHC Glen)", lat: 45.4741, lng: -73.6011 },
+  { name: "Jewish General Hospital", lat: 45.4914, lng: -73.6264 },
+  { name: "Hôpital Maisonneuve-Rosemont", lat: 45.5558, lng: -73.5545 },
+  { name: "Hôpital du Sacré-Cœur de Montréal", lat: 45.5394, lng: -73.6833 },
+  { name: "CHUM (Centre hospitalier de l'Université de Montréal)", lat: 45.5105, lng: -73.5604 },
+  { name: "Hôpital Sainte-Justine", lat: 45.4993, lng: -73.6242 },
+  { name: "St. Mary's Hospital", lat: 45.4746, lng: -73.6064 },
+  { name: "Hôpital Jean-Talon", lat: 45.5395, lng: -73.6084 },
+  { name: "Lakeshore General Hospital", lat: 45.4504, lng: -73.7988 },
+  { name: "Santa Cabrini Hospital", lat: 45.5479, lng: -73.5855 },
+  { name: "Institut de cardiologie de Montréal", lat: 45.5521, lng: -73.5539 },
+  { name: "Hôpital de Verdun", lat: 45.4618, lng: -73.5743 },
+] as const;
 
 type StatsView = "daily" | "monthly" | "illnesses";
 type RecoveryStatus = "idle" | "loading" | "success" | "error";
@@ -222,6 +239,7 @@ export default function HeatMapView() {
   const heatLayerRef = useRef<HeatLayer | null>(null);
   const youAreHereRef = useRef<import("leaflet").Marker | null>(null);
   const gpsWatchIdRef = useRef<number | null>(null);
+  const hospitalMarkersRef = useRef<import("leaflet").Marker[]>([]);
   const [sidePanelOpen, setSidePanelOpen] = useState(false);
   const [statsView, setStatsView] = useState<StatsView>("daily");
   const [recoveryCode, setRecoveryCode] = useState("");
@@ -231,6 +249,7 @@ export default function HeatMapView() {
   const [mapError, setMapError] = useState<string | null>(null);
   const [allFeatures, setAllFeatures] = useState<NormalizedFeature[]>([]);
   const [filters, setFilters] = useState<Filter[]>([]);
+  const [showHospitals, setShowHospitals] = useState(true);
 
   const refreshHeatmap = useCallback(async () => {
     try {
@@ -302,6 +321,21 @@ export default function HeatMapView() {
         },
       }).addTo(mapInstance);
       heatLayerRef.current = heatLayer;
+
+      // Hospital / clinic markers
+      const hospitalIcon = L.divIcon({
+        className: "",
+        html: `<div style="width:22px;height:22px;background:white;border-radius:50%;border:2px solid #60a5fa;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,0.18)"><svg width="11" height="11" viewBox="0 0 11 11" fill="none"><rect x="4.5" y="1" width="2" height="9" fill="#3b82f6"/><rect x="1" y="4.5" width="9" height="2" fill="#3b82f6"/></svg></div>`,
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
+        popupAnchor: [0, -14],
+      });
+      for (const hospital of MONTREAL_HOSPITALS) {
+        const marker = L.marker([hospital.lat, hospital.lng], { icon: hospitalIcon, interactive: true })
+          .bindTooltip(hospital.name, { direction: "top", className: "hospital-tooltip", offset: [0, -4] });
+        marker.addTo(mapInstance);
+        hospitalMarkersRef.current.push(marker);
+      }
 
       const envelopeBounds = L.latLngBounds(SNAP_ENVELOPE);
       const handleDragEnd = () => {
@@ -387,6 +421,10 @@ export default function HeatMapView() {
         gpsWatchIdRef.current = null;
       }
       youAreHereRef.current = null;
+      for (const marker of hospitalMarkersRef.current) {
+        marker.remove();
+      }
+      hospitalMarkersRef.current = [];
       cleanupListeners?.();
       heatLayer?.remove();
       heatLayerRef.current = null;
@@ -411,6 +449,17 @@ export default function HeatMapView() {
 
     heatLayerRef.current?.setLatLngs(points);
   }, [filteredFeatures]);
+
+  useEffect(() => {
+    if (!map.current) return;
+    for (const marker of hospitalMarkersRef.current) {
+      if (showHospitals) {
+        if (!map.current.hasLayer(marker)) marker.addTo(map.current);
+      } else {
+        if (map.current.hasLayer(marker)) marker.remove();
+      }
+    }
+  }, [showHospitals]);
 
   async function handleRecoverySubmit() {
     if (!recoveryCode.trim()) return;
@@ -494,7 +543,7 @@ export default function HeatMapView() {
         <MenuToggleButton open={sidePanelOpen} onToggle={() => setSidePanelOpen((prev) => !prev)} />
 
         <div
-          className={`z-[620] max-w-[calc(100vw-6.5rem)] transition-all duration-200 ${
+          className={`z-[620] flex max-w-[calc(100vw-6.5rem)] items-center gap-2 transition-all duration-200 ${
             sidePanelOpen ? "pointer-events-none opacity-0" : "opacity-100"
           }`}
         >
@@ -507,6 +556,19 @@ export default function HeatMapView() {
               visibleReports={filteredFeatures.length}
             />
           </div>
+
+          <button
+            onClick={() => setShowHospitals((prev) => !prev)}
+            className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium shadow-sm backdrop-blur-md transition-colors ${
+              showHospitals
+                ? "border-blue-200/80 bg-white/90 text-blue-700"
+                : "border-slate-200/70 bg-white/70 text-slate-400"
+            }`}
+            title={showHospitals ? "Hide hospitals & clinics" : "Show hospitals & clinics"}
+          >
+            <Hospital className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden sm:inline">Hospitals</span>
+          </button>
         </div>
       </div>
 
