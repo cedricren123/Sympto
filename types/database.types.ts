@@ -78,7 +78,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_active_reports: {
+        Args: Record<PropertyKey, never>
+        Returns: Array<{
+          id: string
+          lng: number
+          lat: number
+          created_at: string
+          expires_at: string
+          illness_type_name: string | null
+          avg_duration_days: number | null
+        }>
+      }
     }
     Enums: {
       [_ in never]: never
