@@ -190,16 +190,22 @@ Entry point for users to remove their own report.
 
 **Requirements covered:** INFR-03
 
+**Plans:** 2 plans
+
+Plans:
+- [ ] 05-01-PLAN.md — Enable Supabase Realtime, load seed data, verify Vercel build, E2E checklist
+- [ ] 05-02-PLAN.md — Loading spinner in Map.tsx, .env.example cleanup
+
 ### Plans
 
 #### 5.1 — Integration & E2E Verification
 Connect frontend to backend, verify full flow works, fix integration issues.
 
 **Delivers:**
-- Environment variables configured in Vercel
-- Supabase connection verified in production (not just local)
-- Full flow tested: submit → heatmap updates → recover → heatmap removes report
-- Realtime verified across two browser tabs on prod URL
+- Supabase Realtime enabled on `reports` table via MCP
+- Seed data loaded into production database via MCP
+- Vercel build verified live with /api/heatmap returning seed data
+- Full E2E checklist: submit → realtime update → recover → mobile layout → no console errors
 
 **Success criteria:**
 - Full demo flow runs without errors on Vercel production URL
@@ -210,17 +216,13 @@ Connect frontend to backend, verify full flow works, fix integration issues.
 Final cleanup for the hackathon presentation.
 
 **Delivers:**
-- Seed data loaded in production Supabase
-- App title / favicon / basic meta tags
-- Loading state on map (spinner while heatmap fetches)
-- Mobile layout verified on real device or BrowserStack
-- `chore: finalize hackathon demo` commit on main
+- Loading spinner in `components/Map.tsx` (pink animated circle, wired to `isMapReady` state)
+- `.env.example` updated: remove `STADIA_MAPS_API_KEY`, add `NEXT_PUBLIC_USE_MOCK_HEATMAP=false`
 
 **Success criteria:**
-- App loads with heatmap visible in < 3 seconds
-- No layout issues on iPhone 13 screen size
-- Seed data covers all Montreal neighborhoods visibly
-- Pre-demo checklist from git-workflow.md completed
+- Spinner visible on map load, disappears once heatmap is ready
+- .env.example has no STADIA key, has NEXT_PUBLIC_USE_MOCK_HEATMAP=false
+- `npm run build` passes
 
 ---
 
@@ -259,4 +261,5 @@ Day 2:
 ---
 
 *Roadmap updated: 2026-04-04 — restructured from 3 to 5 phases*
+*Roadmap updated: 2026-04-04 — Phase 5 plans created (05-01, 05-02)*
 *Milestone: v1.0 Hackathon Demo*

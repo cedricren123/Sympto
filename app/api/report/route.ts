@@ -16,11 +16,12 @@ export async function POST(request: Request) {
       return NextResponse.json('Coordinates outside Montreal', { status: 400 })
     }
 
-    // D-04: At least one of illness_type_id or symptoms must be present
-    const hasIllnessType = body.illness_type_id != null && body.illness_type_id !== ''
+    // D-04: At least one of illness_type_id, illness_type (name), or symptoms must be present
+    const hasIllnessTypeId = body.illness_type_id != null && body.illness_type_id !== ''
+    const hasIllnessName = typeof body.illness_type === 'string' && body.illness_type.trim() !== ''
     const hasSymptoms = Array.isArray(body.symptoms) && body.symptoms.length > 0
-    if (!hasIllnessType && !hasSymptoms) {
-      return NextResponse.json('Must provide illness_type_id or symptoms', { status: 400 })
+    if (!hasIllnessTypeId && !hasIllnessName && !hasSymptoms) {
+      return NextResponse.json('Must provide illness_type_id, illness_type, or symptoms', { status: 400 })
     }
 
     const result = await insertReport(body)
