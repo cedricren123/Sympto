@@ -147,6 +147,26 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
       });
       miniMapRef.current = mapInstance;
 
+      // Tap on map to place/move pin
+      mapInstance.on("click", (e: import("leaflet").LeafletMouseEvent) => {
+        const { lat: clickLat, lng: clickLng } = e.latlng;
+        if (markerRef.current) {
+          markerRef.current.setLatLng([clickLat, clickLng]);
+        } else {
+          const clickIcon = L.icon({ iconUrl: "/map-pin.png", iconSize: [32, 40], iconAnchor: [16, 40] });
+          const marker = L.marker([clickLat, clickLng], { draggable: true, icon: clickIcon });
+          marker.addTo(mapInstance);
+          markerRef.current = marker;
+          marker.on("dragend", () => {
+            const latlng = marker.getLatLng();
+            setLat(latlng.lat);
+            setLng(latlng.lng);
+          });
+        }
+        setLat(clickLat);
+        setLng(clickLng);
+      });
+
       L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png", {
         subdomains: ["a", "b", "c", "d"],
         maxZoom: 19,
@@ -205,7 +225,30 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
           }
         },
         () => {
-          // Geolocation denied — map stays on Montreal center, no pin (D-06)
+          // Geolocation denied — drop draggable pin at Montreal center so user can still proceed
+          if (!isActive || !miniMapRef.current || pinDropped) return;
+          pinDropped = true;
+          import("leaflet").then((leafletModule) => {
+            const L2 = leafletModule.default;
+            if (!miniMapRef.current) return;
+            const fallbackIcon = L2.icon({
+              iconUrl: "/map-pin.png",
+              iconSize: [32, 40],
+              iconAnchor: [16, 40],
+            });
+            const defaultLat = 45.5019;
+            const defaultLng = -73.5674;
+            const marker = L2.marker([defaultLat, defaultLng], { draggable: true, icon: fallbackIcon });
+            marker.addTo(miniMapRef.current);
+            markerRef.current = marker;
+            setLat(defaultLat);
+            setLng(defaultLng);
+            marker.on("dragend", () => {
+              const latlng = marker.getLatLng();
+              setLat(latlng.lat);
+              setLng(latlng.lng);
+            });
+          }).catch(() => {});
         },
         { enableHighAccuracy: true }
       );
