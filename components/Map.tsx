@@ -191,10 +191,11 @@ export default function Map() {
       const res = await fetch("/api/recover", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recoveryCode: recoveryCode.trim().toUpperCase() }),
+        body: JSON.stringify({ recovery_code: recoveryCode.trim().toUpperCase() }),
       });
       if (res.ok) {
         setRecoveryStatus("success");
+        void refreshHeatmap();
         setTimeout(handleMenuClose, 1800);
       } else {
         setRecoveryStatus("error");

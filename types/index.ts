@@ -9,6 +9,7 @@ export type ReportInsert = Database['public']['Tables']['reports']['Insert']
 
 export interface ReportRequest {
   illness_type_id?: string | null  // nullable per D-02 (symptom-only path)
+  illness_type?: string | null     // illness name (e.g. "Flu") — resolved to ID in queries.ts
   symptoms?: string[]              // text[] per D-03
   lat: number
   lng: number

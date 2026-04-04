@@ -47,12 +47,29 @@ export async function insertReport(req: ReportRequest): Promise<{ recoveryCode: 
   const recoveryCodeHash = crypto.createHash('sha256').update(recoveryCode).digest('hex')
 
   // REPT-03: Compute expires_at based on illness duration
+  // Accept either illness_type_id (UUID) or illness_type (name string from form)
+  let resolvedIllnessTypeId: string | null = req.illness_type_id ?? null
   let durationDays = 5 // default for symptom-only submissions
-  if (req.illness_type_id != null && req.illness_type_id !== '') {
+
+  const illnessName = req.illness_type?.trim() ?? null
+  if (illnessName) {
+    // Resolve illness name → ID + duration
+    const { data: illnessType } = await supabaseAdmin
+      .from('illness_types')
+      .select('id, avg_duration_days')
+      .eq('name', illnessName)
+      .single()
+    if (illnessType) {
+      resolvedIllnessTypeId = illnessType.id
+      if (illnessType.avg_duration_days) {
+        durationDays = illnessType.avg_duration_days
+      }
+    }
+  } else if (resolvedIllnessTypeId != null && resolvedIllnessTypeId !== '') {
     const { data: illnessType } = await supabaseAdmin
       .from('illness_types')
       .select('avg_duration_days')
-      .eq('id', req.illness_type_id)
+      .eq('id', resolvedIllnessTypeId)
       .single()
     if (illnessType?.avg_duration_days) {
       durationDays = illnessType.avg_duration_days
@@ -62,7 +79,7 @@ export async function insertReport(req: ReportRequest): Promise<{ recoveryCode: 
 
   // D-02: illness_type_id is null for symptom-only submissions
   const { error } = await supabaseAdmin.from('reports').insert({
-    illness_type_id: req.illness_type_id ?? null,
+    illness_type_id: resolvedIllnessTypeId,
     symptoms: req.symptoms ?? [],
     location: `SRID=4326;POINT(${fuzzedLng} ${fuzzedLat})`,
     recovery_code_hash: recoveryCodeHash,
