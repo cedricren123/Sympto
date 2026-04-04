@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 04-4.2-PLAN.md
-last_updated: "2026-04-04T18:05:59.219Z"
+stopped_at: Phase 04 complete (Report Flow). Phase 05 next.
+last_updated: "2026-04-04T19:00:00Z"
 progress:
-  total_phases: 4
-  completed_phases: 3
-  total_plans: 6
-  completed_plans: 7
+  total_phases: 5
+  completed_phases: 4
+  total_plans: 9
+  completed_plans: 9
 ---
 
 # Project State
@@ -19,25 +19,25 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-04)
 
 **Core value:** A Montreal resident opens the app, sees a live heatmap of nearby illness reports, and can submit their own in under 30 seconds — no login, no personal data.
-**Current focus:** Phase 04 — Report Flow (Cedric)
+**Current focus:** Phase 05 — Polish / Integration
 
 ## Current Position
 
 - **Phase 1:** ✅ COMPLETE — schema, PostGIS, types, Supabase clients
 - **Phase 2:** ✅ COMPLETE — API routes, DB function, 200 seed reports
 - **Phase 3:** ✅ COMPLETE — Leaflet + leaflet.heat heatmap, CARTO tiles, useRealtimeReports stubbed
-- **Phase 4:** Cedric — next to start (Report Flow: 4-tap form + recovery UI)
+- **Phase 4:** ✅ COMPLETE — 4-tap report form (ReportForm.tsx), FAB wired, inline recovery UI in ··· menu
 - **Phase 5:** Not started
 
 ## Progress
 
 ```
-[██████░░░░] ~60%
+[████████░░] ~80%
 
 Phase 1: ████ COMPLETE (schema, types, clients)
 Phase 2: ████ COMPLETE (API routes, queries, seed data)
 Phase 3: ████ COMPLETE (map, heatmap layer, realtime stub)
-Phase 4: ░░░░ Cedric — next
+Phase 4: ████ COMPLETE (report form, recovery UI)
 Phase 5: ░░░░ not started
 ```
 
@@ -52,20 +52,22 @@ Phase 5: ░░░░ not started
 - [Phase 3] Switched from MapLibre GL to Leaflet + leaflet.heat (MapLibre had WebGL rendering issues)
 - [Phase 3] CARTO light tiles (free, no API key required)
 - [Phase 3] useRealtimeReports stubbed — wire once lib/supabase-client.ts available (now it is)
+- [Phase 4] Bottom drawer uses pointer-events-none overlay so map stays interactive behind form
+- [Phase 4] Recovery flow inline in ··· dropdown (no modal/sheet) per D-09
 
 ## Pending Todos
 
-- Wire useRealtimeReports into Map.tsx (Plan 3.2 Task 2) — lib/supabase-client.ts now available
+- Wire useRealtimeReports into Map.tsx — lib/supabase-client.ts available from Phase 1
 - Enable Realtime on `reports` table in Supabase dashboard
-- Cedric: start Phase 4 (Report Flow)
+- Phase 5: Polish / Integration
 
 ## Blockers / Concerns
 
-- None — lib/supabase-client.ts is available from Phase 1
+- None
 
 ## Session Continuity
 
-Last session: 2026-04-04T18:05:59.214Z
-Stopped at: Completed 04-4.2-PLAN.md
+Last session: 2026-04-04
+Stopped at: Merged Phase 4 (Report Flow) into main.
 Resume file: None
-Next action: Cedric starts Phase 4 (Report Flow) on new branch. Wire useRealtimeReports.
+Next action: Start Phase 5.
