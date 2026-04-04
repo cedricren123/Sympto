@@ -2,13 +2,14 @@
 import { useEffect } from "react";
 
 /**
- * Subscribes to Supabase Realtime INSERT events on the `reports` table.
- * Calls `onInsert` whenever a new report is inserted.
+ * Subscribes to Supabase Realtime INSERT, UPDATE, and DELETE events on the
+ * `reports` table. Calls `onChange` whenever any of these events fires so the
+ * heatmap re-fetches the latest data and reflects the change immediately.
  *
- * @param onInsert - Stable callback (wrap with useCallback in the caller).
- * Subscription is re-established if onInsert reference changes.
+ * @param onChange - Stable callback (wrap with useCallback in the caller).
+ * Subscription is re-established if onChange reference changes.
  */
-export function useRealtimeReports(onInsert: () => void): void {
+export function useRealtimeReports(onChange: () => void): void {
   useEffect(() => {
     // Lazy import — keeps supabaseBrowser out of the server-side module graph
     // so the build doesn't fail when NEXT_PUBLIC_SUPABASE_URL is unset.
@@ -18,13 +19,21 @@ export function useRealtimeReports(onInsert: () => void): void {
     import("@/lib/supabase-client").then(({ supabaseBrowser }) => {
       if (cancelled) return;
       const channel = supabaseBrowser
-        .channel("reports-inserts")
+        .channel("reports-changes")
         .on(
           "postgres_changes",
           { event: "INSERT", schema: "public", table: "reports" },
-          () => {
-            onInsert();
-          }
+          () => { onChange(); }
+        )
+        .on(
+          "postgres_changes",
+          { event: "DELETE", schema: "public", table: "reports" },
+          () => { onChange(); }
+        )
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "reports" },
+          () => { onChange(); }
         )
         .subscribe();
       cleanup = () => { void channel.unsubscribe(); };
@@ -34,5 +43,5 @@ export function useRealtimeReports(onInsert: () => void): void {
       cancelled = true;
       cleanup?.();
     };
-  }, [onInsert]);
+  }, [onChange]);
 }
