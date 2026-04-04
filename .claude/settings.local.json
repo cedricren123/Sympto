@@ -4,7 +4,13 @@
       "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" config-new-project '{\"mode\":\"yolo\",\"granularity\":\"coarse\",\"parallelization\":true,\"commit_docs\":true,\"model_profile\":\"balanced\",\"workflow\":{\"research\":true,\"plan_check\":true,\"verifier\":true,\"nyquist_validation\":true,\"auto_advance\":true}}')",
       "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" commit \"docs: initialize project\" --files \".planning/PROJECT.md\")",
       "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" commit \"chore: add project config\" --files \".planning/config.json\")",
-      "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" commit \"docs: add requirements and roadmap\" --files \".planning/REQUIREMENTS.md .planning/ROADMAP.md .planning/STATE.md\")"
+      "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" commit \"docs: add requirements and roadmap\" --files \".planning/REQUIREMENTS.md .planning/ROADMAP.md .planning/STATE.md\")",
+      "WebSearch",
+      "Bash(curl -s \"https://tiles.stadiamaps.com/styles/alidade_smooth_dark.json?api_key=undefined\")",
+      "Bash(python3 -c \"import json,sys; d=json.load\\(sys.stdin\\); sources=d.get\\('sources',{}\\); [print\\(k, ':', v.get\\('tiles',v.get\\('url',''\\)\\)[:150] if isinstance\\(v,dict\\) else ''\\) for k,v in sources.items\\(\\)]\")",
+      "Bash(npm run:*)",
+      "Skill(gsd:set-profile)",
+      "Bash(node:*)"
     ]
   }
 }
