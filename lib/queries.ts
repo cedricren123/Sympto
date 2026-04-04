@@ -84,6 +84,8 @@ export async function insertReport(req: ReportRequest): Promise<{ recoveryCode: 
     location: `SRID=4326;POINT(${fuzzedLng} ${fuzzedLat})`,
     recovery_code_hash: recoveryCodeHash,
     expires_at: expiresAt,
+    severity: req.severity ?? null,
+    duration: req.duration ?? null,
   })
   if (error) throw error
 

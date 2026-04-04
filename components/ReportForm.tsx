@@ -7,20 +7,50 @@ interface ReportFormProps {
   onClose: () => void;
 }
 
-type Step = 1 | 2 | 3 | 4 | "success";
+// Steps:
+// 1 = choice (know illness vs symptoms)
+// 2 = illness chips (knows path) OR grouped symptoms (symptoms path)
+// 3 = severity (symptoms path only)
+// 4 = duration (symptoms path only)
+// 5 = location
+// 6 = submit/confirm
+type Step = 1 | 2 | 3 | 4 | 5 | 6 | "success";
 
-const ILLNESS_OPTIONS = ["Cold", "Flu", "Gastro", "COVID", "Other"] as const;
-const SYMPTOM_OPTIONS = [
-  "Fever",
-  "Cough",
-  "Runny nose",
-  "Sore throat",
-  "Nausea/vomiting",
-  "Diarrhea",
-  "Fatigue",
-  "Headache",
-  "Body aches",
-  "Shortness of breath",
+const ILLNESS_OPTIONS = [
+  "Cold",
+  "Flu",
+  "COVID",
+  "Stomach bug",
+  "Strep throat",
+  "Other",
+] as const;
+
+const SYMPTOM_GROUPS = [
+  {
+    label: "Respiratory",
+    symptoms: ["Cough", "Runny nose", "Sore throat", "Shortness of breath"],
+  },
+  {
+    label: "GI",
+    symptoms: ["Nausea/vomiting", "Diarrhea", "Stomach cramps"],
+  },
+  {
+    label: "General",
+    symptoms: ["Fever", "Fatigue", "Headache", "Body aches", "Chills"],
+  },
+] as const;
+
+const SEVERITY_OPTIONS = [
+  { value: "mild", label: "Mild", desc: "off but still functional" },
+  { value: "moderate", label: "Moderate", desc: "staying home today" },
+  { value: "severe", label: "Severe", desc: "can barely get up" },
+] as const;
+
+const DURATION_OPTIONS = [
+  "Today",
+  "1–2 days ago",
+  "3–5 days ago",
+  "6+ days ago",
 ] as const;
 
 interface NominatimResult {
@@ -35,20 +65,21 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
   const [knowsIllness, setKnowsIllness] = useState<boolean | null>(null);
   const [illnessType, setIllnessType] = useState<string | null>(null);
   const [symptoms, setSymptoms] = useState<string[]>([]);
+  const [severity, setSeverity] = useState<string | null>(null);
+  const [duration, setDuration] = useState<string | null>(null);
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
   const [recoveryCode, setRecoveryCode] = useState<string>("");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [copying, setCopying] = useState(false);
 
-  // Step 3 mini-map state
+  // Step 5 mini-map state
   const miniMapRef = useRef<import("leaflet").Map | null>(null);
   const markerRef = useRef<import("leaflet").Marker | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<NominatimResult[]>([]);
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Step 4 submit state
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Reset state when drawer closes
@@ -58,6 +89,8 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
       setKnowsIllness(null);
       setIllnessType(null);
       setSymptoms([]);
+      setSeverity(null);
+      setDuration(null);
       setLat(null);
       setLng(null);
       setRecoveryCode("");
@@ -69,10 +102,9 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
     }
   }, [open]);
 
-  // Initialize mini-map when step 3 is reached
+  // Initialize mini-map when step 5 is reached
   useEffect(() => {
-    if (step !== 3) {
-      // Cleanup map when leaving step 3
+    if (step !== 5) {
       if (miniMapRef.current) {
         miniMapRef.current.remove();
         miniMapRef.current = null;
@@ -108,7 +140,6 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
         maxZoom: 19,
       }).addTo(mapInstance);
 
-      // Try geolocation
       navigator.geolocation.getCurrentPosition(
         (position) => {
           if (!isActive || !miniMapRef.current) return;
@@ -128,7 +159,7 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
           });
         },
         () => {
-          // Geolocation denied — map stays on Montreal center, no pin (D-06)
+          // Geolocation denied — map stays on Montreal center, no pin
         }
       );
     };
@@ -189,7 +220,6 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
     if (miniMapRef.current) {
       miniMapRef.current.flyTo([resultLat, resultLng], 15, { animate: true, duration: 0.8 });
 
-      // Place or move marker
       if (markerRef.current) {
         markerRef.current.setLatLng([resultLat, resultLng]);
       } else {
@@ -226,6 +256,8 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
         body: JSON.stringify({
           illness_type: illnessType ?? null,
           symptoms,
+          severity: severity ?? null,
+          duration: duration ?? null,
           lat,
           lng,
         }),
@@ -260,14 +292,25 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
     );
   }
 
-  const isStep = (s: Step) => step === s;
+  // Progress dot logic
+  // illness path: 4 logical steps (1→1, 2→2, 5→3, 6→4)
+  // symptoms path: 6 logical steps (1–6 map 1:1)
+  function getDotInfo(): { total: number; current: number } {
+    if (step === "success") return { total: 0, current: 0 };
+    if (knowsIllness === true) {
+      const map: Partial<Record<Step, number>> = { 1: 1, 2: 2, 5: 3, 6: 4 };
+      return { total: 4, current: map[step] ?? 1 };
+    }
+    // symptoms path or not yet chosen
+    return { total: 6, current: step as number };
+  }
+
+  const { total: dotTotal, current: dotCurrent } = getDotInfo();
 
   return (
     <>
-      {/* Overlay — pointer-events-none so map underneath stays interactive */}
       <div className="pointer-events-none fixed inset-0 z-[600]" />
 
-      {/* Drawer panel */}
       <div
         className={`fixed bottom-0 left-0 right-0 z-[700] flex h-[75vh] flex-col rounded-t-2xl bg-white shadow-2xl transition-transform duration-300 ${
           open ? "translate-y-0" : "translate-y-full"
@@ -298,14 +341,14 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
           </svg>
         </button>
 
-        {/* Step progress dots (steps 1–4 only) */}
-        {step !== "success" && (
+        {/* Progress dots */}
+        {step !== "success" && dotTotal > 0 && (
           <div className="flex justify-center gap-2 py-2">
-            {([1, 2, 3, 4] as const).map((s) => (
+            {Array.from({ length: dotTotal }, (_, i) => i + 1).map((n) => (
               <div
-                key={s}
+                key={n}
                 className={`h-2 w-2 rounded-full ${
-                  step === s ? "bg-pink-500" : "bg-gray-200"
+                  n === dotCurrent ? "bg-pink-500" : "bg-gray-200"
                 }`}
               />
             ))}
@@ -313,7 +356,7 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
         )}
 
         {/* Step 1 — Know your illness? */}
-        {isStep(1) && (
+        {step === 1 && (
           <div className="flex flex-1 flex-col overflow-y-auto px-4 py-4">
             <h2 className="text-lg font-semibold text-gray-900">What&apos;s going on?</h2>
             <p className="mb-6 text-sm text-gray-500">Help us track what&apos;s spreading</p>
@@ -340,8 +383,8 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
           </div>
         )}
 
-        {/* Step 2 */}
-        {isStep(2) && knowsIllness === true && (
+        {/* Step 2 — Illness chips (knows path) */}
+        {step === 2 && knowsIllness === true && (
           <div className="flex flex-1 flex-col overflow-y-auto px-4 py-4">
             <h2 className="mb-4 text-lg font-semibold text-gray-900">What do you have?</h2>
             <div className="grid grid-cols-2 gap-3">
@@ -365,7 +408,7 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
               <button
                 className="w-full rounded-full bg-pink-500 py-4 text-base font-semibold text-white active:bg-pink-600 disabled:opacity-40"
                 disabled={illnessType === null}
-                onClick={() => setStep(3)}
+                onClick={() => setStep(5)}
               >
                 Next
               </button>
@@ -373,22 +416,32 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
           </div>
         )}
 
-        {isStep(2) && knowsIllness === false && (
+        {/* Step 2 — Grouped symptom chips (symptoms path) */}
+        {step === 2 && knowsIllness === false && (
           <div className="flex flex-1 flex-col overflow-y-auto px-4 py-4">
             <h2 className="mb-4 text-lg font-semibold text-gray-900">What are you feeling?</h2>
-            <div className="flex flex-wrap gap-2">
-              {SYMPTOM_OPTIONS.map((symptom) => (
-                <button
-                  key={symptom}
-                  className={`flex min-h-[44px] items-center rounded-full border-2 px-4 py-2 text-sm font-medium ${
-                    symptoms.includes(symptom)
-                      ? "border-pink-500 bg-pink-100 text-pink-700"
-                      : "border-gray-200 bg-white text-gray-700"
-                  }`}
-                  onClick={() => toggleSymptom(symptom)}
-                >
-                  {symptom}
-                </button>
+            <div className="flex flex-col gap-5">
+              {SYMPTOM_GROUPS.map((group) => (
+                <div key={group.label}>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                    {group.label}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {group.symptoms.map((symptom) => (
+                      <button
+                        key={symptom}
+                        className={`flex min-h-[44px] items-center rounded-full border-2 px-4 py-2 text-sm font-medium ${
+                          symptoms.includes(symptom)
+                            ? "border-pink-500 bg-pink-100 text-pink-700"
+                            : "border-gray-200 bg-white text-gray-700"
+                        }`}
+                        onClick={() => toggleSymptom(symptom)}
+                      >
+                        {symptom}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
             <div className="mt-auto pt-4">
@@ -403,8 +456,85 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
           </div>
         )}
 
-        {/* Step 3 — Location confirmation */}
-        {isStep(3) && (
+        {/* Step 3 — Severity */}
+        {step === 3 && (
+          <div className="flex flex-1 flex-col overflow-y-auto px-4 py-4">
+            <h2 className="mb-4 text-lg font-semibold text-gray-900">
+              How severe are your symptoms?
+            </h2>
+            <div className="flex flex-col gap-3">
+              {SEVERITY_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  className={`w-full rounded-2xl border-2 px-5 py-5 text-left transition-colors ${
+                    severity === option.value
+                      ? "border-pink-500 bg-pink-50"
+                      : "border-gray-200 bg-white"
+                  }`}
+                  onClick={() => setSeverity(option.value)}
+                >
+                  <p
+                    className={`text-base font-semibold ${
+                      severity === option.value ? "text-pink-700" : "text-gray-900"
+                    }`}
+                  >
+                    {option.label}
+                  </p>
+                  <p
+                    className={`text-sm ${
+                      severity === option.value ? "text-pink-500" : "text-gray-500"
+                    }`}
+                  >
+                    {option.desc}
+                  </p>
+                </button>
+              ))}
+            </div>
+            <div className="mt-auto pt-4">
+              <button
+                className="w-full rounded-full bg-pink-500 py-4 text-base font-semibold text-white active:bg-pink-600 disabled:opacity-40"
+                disabled={severity === null}
+                onClick={() => setStep(4)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Step 4 — Duration */}
+        {step === 4 && (
+          <div className="flex flex-1 flex-col overflow-y-auto px-4 py-4">
+            <h2 className="mb-4 text-lg font-semibold text-gray-900">When did this start?</h2>
+            <div className="grid grid-cols-2 gap-3">
+              {DURATION_OPTIONS.map((option) => (
+                <button
+                  key={option}
+                  className={`flex min-h-[64px] items-center justify-center rounded-2xl border-2 p-4 text-center text-base font-medium ${
+                    duration === option
+                      ? "border-pink-500 bg-pink-50 text-pink-700"
+                      : "border-gray-200 bg-white text-gray-800"
+                  }`}
+                  onClick={() => setDuration(option)}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+            <div className="mt-auto pt-4">
+              <button
+                className="w-full rounded-full bg-pink-500 py-4 text-base font-semibold text-white active:bg-pink-600 disabled:opacity-40"
+                disabled={duration === null}
+                onClick={() => setStep(5)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Step 5 — Location confirmation */}
+        {step === 5 && (
           <div className="flex flex-1 flex-col overflow-y-auto px-4 py-4">
             <h2 className="text-lg font-semibold text-gray-900">Confirm your location</h2>
             <p className="mb-4 text-sm text-gray-500">
@@ -445,7 +575,7 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
               <button
                 className="w-full rounded-full bg-pink-500 py-4 text-base font-semibold text-white active:bg-pink-600 disabled:opacity-40"
                 disabled={lat === null || lng === null}
-                onClick={() => setStep(4)}
+                onClick={() => setStep(6)}
               >
                 Use this location
               </button>
@@ -453,23 +583,35 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
           </div>
         )}
 
-        {/* Step 4 — Submit */}
-        {isStep(4) && (
+        {/* Step 6 — Submit */}
+        {step === 6 && (
           <div className="flex flex-1 flex-col overflow-y-auto px-4 py-4">
             <h2 className="mb-4 text-lg font-semibold text-gray-900">Ready to report?</h2>
 
             {/* Summary card */}
-            <div className="mb-4 rounded-2xl bg-gray-50 p-4 text-sm text-gray-700">
+            <div className="mb-4 rounded-2xl bg-gray-50 p-4 text-sm text-gray-700 space-y-1">
               {illnessType ? (
                 <p>
                   <span className="font-medium">Illness:</span> {illnessType}
                 </p>
               ) : (
                 <p>
-                  <span className="font-medium">Symptoms:</span> {symptoms.length} selected
+                  <span className="font-medium">Symptoms:</span>{" "}
+                  {symptoms.join(", ")}
                 </p>
               )}
-              <p className="mt-1">
+              {severity && (
+                <p>
+                  <span className="font-medium">Severity:</span>{" "}
+                  {severity.charAt(0).toUpperCase() + severity.slice(1)}
+                </p>
+              )}
+              {duration && (
+                <p>
+                  <span className="font-medium">Started:</span> {duration}
+                </p>
+              )}
+              <p>
                 <span className="font-medium">Location:</span> confirmed
               </p>
             </div>
@@ -499,7 +641,6 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
         {/* Success screen */}
         {step === "success" && (
           <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-8">
-            {/* Checkmark SVG */}
             <svg
               width="48"
               height="48"
