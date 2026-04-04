@@ -7,25 +7,32 @@ import { useEffect } from "react";
  *
  * @param onInsert - Stable callback (wrap with useCallback in the caller).
  * Subscription is re-established if onInsert reference changes.
- *
- * TODO: Wire into Map.tsx once lib/supabase-client.ts is available (Seb's Phase 1).
- * Import: import { supabase } from "@/lib/supabase-client";
- * Then uncomment the subscription below.
  */
 export function useRealtimeReports(onInsert: () => void): void {
   useEffect(() => {
-    // TODO: Uncomment once lib/supabase-client.ts is available (Seb's Phase 1)
-    // const channel = supabase
-    //   .channel("reports-inserts")
-    //   .on(
-    //     "postgres_changes",
-    //     { event: "INSERT", schema: "public", table: "reports" },
-    //     () => { onInsert(); }
-    //   )
-    //   .subscribe();
-    // return () => { channel.unsubscribe(); };
+    // Lazy import — keeps supabaseBrowser out of the server-side module graph
+    // so the build doesn't fail when NEXT_PUBLIC_SUPABASE_URL is unset.
+    let cancelled = false;
+    let cleanup: (() => void) | null = null;
 
-    // Placeholder until supabase-client.ts is available
-    void onInsert;
+    import("@/lib/supabase-client").then(({ supabaseBrowser }) => {
+      if (cancelled) return;
+      const channel = supabaseBrowser
+        .channel("reports-inserts")
+        .on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "reports" },
+          () => {
+            onInsert();
+          }
+        )
+        .subscribe();
+      cleanup = () => { void channel.unsubscribe(); };
+    });
+
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
   }, [onInsert]);
 }

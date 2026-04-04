@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { HeatLatLngTuple, HeatLayer, Map as LeafletMap } from "leaflet";
+import { useRealtimeReports } from "@/hooks/useRealtimeReports";
 
 const MONTREAL_CENTER: [number, number] = [45.5019, -73.5674];
 const MONTREAL_ZOOM = 11;
@@ -27,9 +28,30 @@ type HeatmapFeatureCollection = GeoJSON.FeatureCollection<GeoJSON.Point, { weigh
 export default function Map() {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
+  const heatLayerRef = useRef<HeatLayer | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [isMapReady, setIsMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
+
+  const refreshHeatmap = useCallback(async () => {
+    try {
+      const response = await fetch(HEATMAP_URL, { cache: "no-store" });
+      if (!response.ok) return;
+      const data = (await response.json()) as HeatmapFeatureCollection;
+      const points: HeatLatLngTuple[] = data.features
+        .map((feature) => {
+          const [lng, lat] = feature.geometry.coordinates;
+          const weight = feature.properties?.weight ?? 0.4;
+          return [lat, lng, Math.max(weight, 0.15)] as HeatLatLngTuple;
+        })
+        .filter((point) => Number.isFinite(point[0]) && Number.isFinite(point[1]));
+      heatLayerRef.current?.setLatLngs(points);
+    } catch {
+      // Silent fail — next realtime event will retry naturally
+    }
+  }, []);
+
+  useRealtimeReports(refreshHeatmap);
 
   useEffect(() => {
     let isActive = true;
@@ -89,24 +111,7 @@ export default function Map() {
           1: "#ec4899",
         },
       }).addTo(mapInstance);
-
-      const refreshHeatmap = async () => {
-        const response = await fetch(HEATMAP_URL, { cache: "no-store" });
-        if (!response.ok) {
-          throw new Error(`Heatmap request failed with ${response.status}`);
-        }
-
-        const data = (await response.json()) as HeatmapFeatureCollection;
-        const points: HeatLatLngTuple[] = data.features
-          .map((feature) => {
-            const [lng, lat] = feature.geometry.coordinates;
-            const weight = feature.properties?.weight ?? 0.4;
-            return [lat, lng, Math.max(weight, 0.15)] as HeatLatLngTuple;
-          })
-          .filter((point) => Number.isFinite(point[0]) && Number.isFinite(point[1]));
-
-        heatLayer?.setLatLngs(points);
-      };
+      heatLayerRef.current = heatLayer;
 
       const envelopeBounds = L.latLngBounds(SNAP_ENVELOPE);
       const handleDragEnd = () => {
@@ -159,12 +164,13 @@ export default function Map() {
       isActive = false;
       cleanupListeners?.();
       heatLayer?.remove();
+      heatLayerRef.current = null;
       mapInstance?.remove();
       if (map.current === mapInstance) {
         map.current = null;
       }
     };
-  }, []);
+  }, [refreshHeatmap]);
 
   function handleLocateMe() {
     if (!navigator.geolocation) return;
