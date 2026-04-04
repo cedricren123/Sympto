@@ -40,7 +40,7 @@
 - [ ] **RECV-01**: `POST /api/recover` accepts recovery code, finds matching report (by hashed code), sets `recovered_at = now()`
 - [ ] **RECV-02**: Recovered reports are excluded from `/api/heatmap` response immediately
 - [ ] **RECV-03**: Recovery code shown to user after successful report submission (UI)
-- [ ] **RECV-04**: User can enter their recovery code to remove their report from the map (UI)
+- [x] **RECV-04**: User can enter their recovery code to remove their report from the map (UI)
 
 ### Report Form (UI)
 
@@ -121,7 +121,7 @@
 | FORM-06 | Phase 4 | Pending |
 | FORM-07 | Phase 4 | Pending |
 | RECV-03 | Phase 4 | Pending |
-| RECV-04 | Phase 4 | Pending |
+| RECV-04 | Phase 4 | Complete |
 | INFR-03 | Phase 5 | Pending |
 
 **Coverage:**

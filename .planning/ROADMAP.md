@@ -13,7 +13,7 @@
 | 1 | Database Foundation | Seb | Schema, PostGIS, types, Supabase client |
 | 2 | API Layer | Seb | API routes, queries, seed data |
 | 3 | Map & Realtime | Cedric | Heatmap renders, realtime updates |
-| 4 | Report Flow | Cedric | 4-tap form, recovery UI |
+| 4 | 2/2 | Complete   | 2026-04-04 |
 | 5 | Integration & Demo | Shared | E2E works, deployed to Vercel, demo-ready |
 
 Phases 1 and 3 can run **in parallel** (Seb on schema/types, Cedric on map rendering against mock data). Phase 2 depends on Phase 1. Phase 4 depends on Phase 3. Phase 5 requires all prior phases complete.
