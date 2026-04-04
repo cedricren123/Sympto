@@ -17,122 +17,99 @@ const HEATMAP_URL =
     ? "/mock-heatmap.json"
     : "/api/heatmap";
 
+const CARTO_STYLE: maplibregl.StyleSpecification = {
+  version: 8,
+  sources: {
+    "carto-dark": {
+      type: "raster",
+      tiles: [
+        "https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+        "https://b.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+        "https://c.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+      ],
+      tileSize: 256,
+      attribution:
+        '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>',
+    },
+  },
+  layers: [
+    {
+      id: "carto-dark-tiles",
+      type: "raster",
+      source: "carto-dark",
+    },
+  ],
+};
+
 export default function Map() {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
-    if (map.current || !mapContainer.current) return;
+    if (!mapContainer.current) return;
 
-    map.current = new maplibregl.Map({
+    const mapInstance = new maplibregl.Map({
       container: mapContainer.current,
-      style: `https://tiles.stadiamaps.com/styles/alidade_smooth_dark.json?api_key=${process.env.NEXT_PUBLIC_STADIA_MAPS_API_KEY}`,
+      style: CARTO_STYLE,
       center: MONTREAL_CENTER,
       zoom: MONTREAL_ZOOM,
     });
+    map.current = mapInstance;
 
-    // Soft bounds snap-back (D-09): free pan but snap back if too far from Montreal
-    map.current.on("dragend", () => {
-      if (!map.current) return;
-      const center = map.current.getCenter();
+    // Soft bounds snap-back (D-09)
+    mapInstance.on("dragend", () => {
+      const center = mapInstance.getCenter();
       const envelope = maplibregl.LngLatBounds.convert(SNAP_ENVELOPE);
       if (!envelope.contains(center)) {
-        map.current.fitBounds(MONTREAL_BOUNDS, { animate: true, duration: 800 });
+        mapInstance.fitBounds(MONTREAL_BOUNDS, { animate: true, duration: 800 });
       }
     });
 
-    map.current.on("load", () => {
-      if (!map.current) return;
+    mapInstance.on("load", () => {
+      // Recalculate canvas size after React has fully laid out the DOM
+      mapInstance.resize();
 
       // Add empty GeoJSON source — data loaded after map is ready
-      map.current.addSource("illness-reports", {
+      mapInstance.addSource("illness-reports", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
       });
 
       // Heatmap layer (D-04, D-05, D-06)
-      map.current.addLayer({
+      mapInstance.addLayer({
         id: "illness-heat",
         type: "heatmap",
         source: "illness-reports",
         paint: {
-          // Weight each point by its weight property
-          "heatmap-weight": [
-            "interpolate",
-            ["linear"],
-            ["get", "weight"],
-            0,
-            0,
-            1,
-            1,
-          ],
-          // Increase intensity at higher zoom levels
-          "heatmap-intensity": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            8,
-            1,
-            14,
-            4,
-          ],
-          // Cool color palette: blue → violet → fuchsia → pink (D-04)
+          "heatmap-weight": ["interpolate", ["linear"], ["get", "weight"], 0, 0, 1, 1],
+          "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 8, 1, 14, 4],
           "heatmap-color": [
             "interpolate",
             ["linear"],
             ["heatmap-density"],
-            0,
-            "rgba(0,0,0,0)",
-            0.15,
-            "rgb(37,99,235)",
-            0.4,
-            "rgb(124,58,237)",
-            0.7,
-            "rgb(192,38,211)",
-            1,
-            "rgb(236,72,153)",
+            0, "rgba(0,0,0,0)",
+            0.15, "rgb(37,99,235)",
+            0.4, "rgb(124,58,237)",
+            0.7, "rgb(192,38,211)",
+            1, "rgb(236,72,153)",
           ],
-          // Tighter radius at low zoom, wider at high zoom (D-05)
-          "heatmap-radius": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            8,
-            12,
-            12,
-            20,
-            14,
-            30,
-          ],
-          // Start invisible — fade in after data loads (D-11)
+          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 8, 12, 12, 20, 14, 30],
           "heatmap-opacity": 0,
         },
       });
 
       // Load heatmap data with retry (D-11, D-12)
       async function loadHeatmap(attempt = 1) {
-        if (!map.current) return;
         try {
           const res = await fetch(HEATMAP_URL);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
-          (map.current.getSource("illness-reports") as GeoJSONSource).setData(
-            data
-          );
-          // Fade in the heatmap layer after data is loaded (D-11)
-          map.current.setPaintProperty(
-            "illness-heat",
-            "heatmap-opacity-transition",
-            { duration: 600, delay: 0 }
-          );
-          map.current.setPaintProperty("illness-heat", "heatmap-opacity", 1);
+          (mapInstance.getSource("illness-reports") as GeoJSONSource).setData(data);
+          mapInstance.setPaintProperty("illness-heat", "heatmap-opacity-transition", { duration: 600, delay: 0 });
+          mapInstance.setPaintProperty("illness-heat", "heatmap-opacity", 1);
         } catch {
-          // Retry once after 3 seconds; silent fail on second attempt (D-12)
-          if (attempt === 1) {
-            setTimeout(() => loadHeatmap(2), 3000);
-          }
-          // attempt === 2: silent fail — map remains functional without heatmap
+          if (attempt === 1) setTimeout(() => loadHeatmap(2), 3000);
         }
       }
 
@@ -140,7 +117,7 @@ export default function Map() {
     });
 
     return () => {
-      map.current?.remove();
+      mapInstance.remove();
       map.current = null;
     };
   }, []);
