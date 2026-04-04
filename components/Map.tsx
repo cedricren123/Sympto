@@ -225,8 +225,9 @@ export default function Map() {
       <div ref={mapContainer} className="absolute inset-0" />
 
       {!isMapReady && !mapError ? (
-        <div className="pointer-events-none absolute inset-x-0 top-4 z-20 mx-auto w-fit rounded-full bg-black/55 px-4 py-2 text-sm text-white backdrop-blur">
-          Loading Montreal map...
+        <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center bg-white/60 backdrop-blur-sm">
+          <span className="inline-block h-10 w-10 animate-spin rounded-full border-4 border-pink-500 border-t-transparent" />
+          <p className="mt-3 text-sm text-gray-500">Loading map...</p>
         </div>
       ) : null}
 
