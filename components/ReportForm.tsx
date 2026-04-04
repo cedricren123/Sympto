@@ -78,6 +78,8 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
   // Step 5 mini-map state
   const miniMapRef = useRef<import("leaflet").Map | null>(null);
   const markerRef = useRef<import("leaflet").Marker | null>(null);
+  const youAreHereRef = useRef<import("leaflet").Marker | null>(null);
+  const watchIdRef = useRef<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<NominatimResult[]>([]);
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -108,15 +110,21 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
   // Initialize mini-map when step 5 is reached
   useEffect(() => {
     if (step !== 5) {
+      if (watchIdRef.current !== null) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+      }
       if (miniMapRef.current) {
         miniMapRef.current.remove();
         miniMapRef.current = null;
         markerRef.current = null;
+        youAreHereRef.current = null;
       }
       return;
     }
 
     let isActive = true;
+    let LRef: typeof import("leaflet") | null = null;
 
     const initMiniMap = async () => {
       if (miniMapRef.current) return;
@@ -124,6 +132,7 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
       const leafletModule = await import("leaflet");
       await import("leaflet/dist/leaflet.css");
       const L = leafletModule.default;
+      LRef = L;
 
       if (!isActive) return;
 
@@ -149,27 +158,56 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
         iconAnchor: [16, 40],
       });
 
-      navigator.geolocation.getCurrentPosition(
+      // "You are here" dot icon — pulsing blue circle, not draggable
+      const youAreHereIcon = L.divIcon({
+        className: "",
+        html: '<div class="you-are-here-dot"></div>',
+        iconSize: [16, 16],
+        iconAnchor: [8, 8],
+      });
+
+      let pinDropped = false;
+
+      watchIdRef.current = navigator.geolocation.watchPosition(
         (position) => {
           if (!isActive || !miniMapRef.current) return;
           const { latitude, longitude } = position.coords;
-          miniMapRef.current.flyTo([latitude, longitude], 15, { animate: true, duration: 0.8 });
 
-          const marker = L.marker([latitude, longitude], { draggable: true, icon: customIcon });
-          marker.addTo(miniMapRef.current);
-          markerRef.current = marker;
-          setLat(latitude);
-          setLng(longitude);
+          // Update or place the "you are here" dot
+          if (youAreHereRef.current) {
+            youAreHereRef.current.setLatLng([latitude, longitude]);
+          } else {
+            const dot = L.marker([latitude, longitude], {
+              icon: youAreHereIcon,
+              interactive: false,
+              zIndexOffset: -1,
+            });
+            dot.addTo(miniMapRef.current);
+            youAreHereRef.current = dot;
+          }
 
-          marker.on("dragend", () => {
-            const latlng = marker.getLatLng();
-            setLat(latlng.lat);
-            setLng(latlng.lng);
-          });
+          // On first fix: fly to location and drop the draggable pin there
+          if (!pinDropped) {
+            pinDropped = true;
+            miniMapRef.current.flyTo([latitude, longitude], 15, { animate: true, duration: 0.8 });
+
+            const marker = L.marker([latitude, longitude], { draggable: true, icon: customIcon });
+            marker.addTo(miniMapRef.current);
+            markerRef.current = marker;
+            setLat(latitude);
+            setLng(longitude);
+
+            marker.on("dragend", () => {
+              const latlng = marker.getLatLng();
+              setLat(latlng.lat);
+              setLng(latlng.lng);
+            });
+          }
         },
         () => {
-          // Geolocation denied — map stays on Montreal center, no pin
-        }
+          // Geolocation denied — map stays on Montreal center, no pin (D-06)
+        },
+        { enableHighAccuracy: true }
       );
     };
 
@@ -177,11 +215,17 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
 
     return () => {
       isActive = false;
+      if (watchIdRef.current !== null) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+        watchIdRef.current = null;
+      }
       if (miniMapRef.current) {
         miniMapRef.current.remove();
         miniMapRef.current = null;
         markerRef.current = null;
+        youAreHereRef.current = null;
       }
+      void LRef; // reference kept to avoid unused-var lint
     };
   }, [step]);
 
