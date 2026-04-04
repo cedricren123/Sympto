@@ -64,6 +64,8 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
   const [step, setStep] = useState<Step>(1);
   const [knowsIllness, setKnowsIllness] = useState<boolean | null>(null);
   const [illnessType, setIllnessType] = useState<string | null>(null);
+  const [otherIllnessText, setOtherIllnessText] = useState<string>("");
+  const otherInputRef = useRef<HTMLInputElement | null>(null);
   const [symptoms, setSymptoms] = useState<string[]>([]);
   const [severity, setSeverity] = useState<string | null>(null);
   const [duration, setDuration] = useState<string | null>(null);
@@ -89,6 +91,7 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
       setKnowsIllness(null);
       setIllnessType(null);
       setSymptoms([]);
+      setOtherIllnessText("");
       setSeverity(null);
       setDuration(null);
       setLat(null);
@@ -254,7 +257,10 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          illness_type: illnessType ?? null,
+          illness_type:
+            illnessType === "Other"
+              ? otherIllnessText.trim() || null
+              : illnessType ?? null,
           symptoms,
           severity: severity ?? null,
           duration: duration ?? null,
@@ -398,16 +404,43 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
                       ? "border-pink-500 bg-pink-50 text-pink-700"
                       : "border-gray-200 bg-white text-gray-800"
                   }`}
-                  onClick={() => setIllnessType(illness)}
+                  onClick={() => {
+                    if (illness === "Other") {
+                      setIllnessType("Other");
+                      setOtherIllnessText("");
+                      setTimeout(() => otherInputRef.current?.focus(), 50);
+                    } else {
+                      setIllnessType(illness);
+                      setOtherIllnessText("");
+                    }
+                  }}
                 >
                   {illness}
                 </button>
               ))}
             </div>
+
+            {/* Inline text input for "Other" */}
+            {illnessType === "Other" && (
+              <div className="mt-3">
+                <input
+                  ref={otherInputRef}
+                  type="text"
+                  value={otherIllnessText}
+                  onChange={(e) => setOtherIllnessText(e.target.value)}
+                  placeholder="What do you have?"
+                  className="w-full rounded-xl border-2 border-pink-300 px-4 py-3 text-base focus:border-pink-500 focus:outline-none"
+                />
+              </div>
+            )}
+
             <div className="mt-auto pt-4">
               <button
                 className="w-full rounded-full bg-pink-500 py-4 text-base font-semibold text-white active:bg-pink-600 disabled:opacity-40"
-                disabled={illnessType === null}
+                disabled={
+                  illnessType === null ||
+                  (illnessType === "Other" && otherIllnessText.trim().length < 2)
+                }
                 onClick={() => setStep(5)}
               >
                 Next
@@ -592,7 +625,8 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
             <div className="mb-4 rounded-2xl bg-gray-50 p-4 text-sm text-gray-700 space-y-1">
               {illnessType ? (
                 <p>
-                  <span className="font-medium">Illness:</span> {illnessType}
+                  <span className="font-medium">Illness:</span>{" "}
+                  {illnessType === "Other" ? otherIllnessText.trim() : illnessType}
                 </p>
               ) : (
                 <p>
