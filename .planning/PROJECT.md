@@ -17,6 +17,7 @@ A Montreal resident opens the app, sees a live heatmap of nearby illness reports
 ### Active
 
 **Report submission:**
+
 - [ ] 4-tap report flow: illness type OR symptom selection → location confirm → submit
 - [ ] Dual-path: if user knows their illness, pick from illness list; otherwise pick from symptom list
 - [ ] Location fuzzed ±200m server-side before storage (no exact addresses)
@@ -24,18 +25,21 @@ A Montreal resident opens the app, sees a live heatmap of nearby illness reports
 - [ ] User can enter recovery code to immediately remove their report from the heatmap
 
 **Heatmap:**
+
 - [ ] Live heatmap of reports, weighted by recency
 - [ ] Reports auto-expire based on illness-type average duration (e.g., flu = 7 days, cold = 5 days, gastro = 3 days)
 - [ ] Recovered reports immediately hidden from heatmap
 - [ ] Realtime updates via Supabase Realtime — all connected clients re-render on new report
 
 **Data + API:**
+
 - [ ] `POST /api/report` — accepts illness/symptoms, fuzzes location, stores in Supabase
 - [ ] `GET /api/heatmap` — returns GeoJSON of active (non-expired, non-recovered) reports
 - [ ] `POST /api/recover` — accepts recovery code, marks report recovered
 - [ ] No IPs, no PII, no device identifiers logged anywhere
 
 **Infrastructure:**
+
 - [ ] Supabase schema with PostGIS for geo queries
 - [ ] Seed data: ~200 fake Montreal illness reports for demo
 - [ ] Deployed on Vercel
@@ -67,13 +71,20 @@ A Montreal resident opens the app, sees a live heatmap of nearby illness reports
 
 ## Key Decisions
 
-| Decision | Rationale | Outcome |
-|----------|-----------|---------|
-| Recovery via short code | Zero-PII constraint rules out accounts/device IDs; short code is lightweight and stateless | — Pending |
-| Dual-path report flow (illness OR symptoms) | Some users know their illness, others don't — both paths produce useful map data | — Pending |
-| PostGIS for location storage | Enables radius queries and geo operations; fuzzing applied server-side before storage | — Pending |
-| Illness-type-based expiry | More realistic than flat TTL; aligns with actual illness duration | — Pending |
-| MapLibre GL (not Google Maps / Leaflet) | Open-source, Mapbox-compatible, works with Stadia free-tier tiles | — Pending |
+| Decision                                    | Rationale                                                                                  | Outcome   |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------ | --------- |
+| Recovery via short code                     | Zero-PII constraint rules out accounts/device IDs; short code is lightweight and stateless | — Pending |
+| Dual-path report flow (illness OR symptoms) | Some users know their illness, others don't — both paths produce useful map data           | — Pending |
+| PostGIS for location storage                | Enables radius queries and geo operations; fuzzing applied server-side before storage      | — Pending |
+| Illness-type-based expiry                   | More realistic than flat TTL; aligns with actual illness duration                          | — Pending |
+| MapLibre GL (not Google Maps / Leaflet)     | Open-source, Mapbox-compatible, works with Stadia free-tier tiles                          | — Pending |
+
+## Git
+
+All Git operations follow .claude/rules/git-workflow.md.
+Claude handles 100% of Git — branch, commit, merge, push — automatically.
+Never ask the human to run a git command.
 
 ---
-*Last updated: 2026-04-04 after initial questioning*
+
+_Last updated: 2026-04-04 after initial questioning_
