@@ -57,3 +57,21 @@ Environment: copy `.env.example` to `.env.local` and fill in `NEXT_PUBLIC_SUPABA
 ## Repo Rules
 
 Always follow `.claude/rules/git-workflow.md` before touching Git. Key points: never push to `main` directly, use `feature/<short-description>` branches, stage specific files only (never `git add .`).
+
+## Git Automation
+
+Claude Code handles 100% of Git. Humans never run git commands manually.
+
+### Every feature:
+
+1. `git checkout main && git pull origin main`
+2. `git checkout -b feature/<name>`
+3. Build → stage specific files → commit each logical change
+4. After /gsd:verify-work passes:
+   `git checkout main && git pull && git merge feature/<name> && git push origin main && git branch -d feature/<name>`
+
+### Commit format: `<type>: <short description>`
+
+### Never: `git add .` / push to main directly / touch other dev's files
+
+### Shared files: coordinate out loud before touching
