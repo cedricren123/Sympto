@@ -22,7 +22,7 @@
   "blockers": [],
   "human_actions_pending": [
     {
-      "action": "Run /gsd:plan-phase 1 tomorrow morning to plan Phase 1 (Database Foundation)",
+      "action": "Run /gsd:discuss-phase 1 tomorrow morning to discuss Phase 1 (Database Foundation) before planning",
       "context": "Seb owns Phase 1 — Supabase schema, TypeScript types, Supabase client. Phase 2 (API Layer) follows immediately after.",
       "blocking": false
     }
@@ -35,6 +35,6 @@
     {"decision": "Planning docs committed directly to main", "rationale": "Both Seb and Cedric need to read the same roadmap/requirements", "phase": "init"}
   ],
   "uncommitted_files": [],
-  "next_action": "Run /gsd:plan-phase 1 to create a detailed execution plan for Phase 1 (Database Foundation)",
+  "next_action": "Run /gsd:discuss-phase 1 to gather context and vision for Phase 1 (Database Foundation) before planning",
   "context_notes": "Greenfield project. All planning artifacts written and pushed to origin/main. Cedric has already started Phase 3 (Map & Realtime) independently. Seb starts Phase 1 tomorrow morning. Phases 1 and 3 are parallel — no coordination needed until Phase 5 (Integration & Demo). Git workflow updated: Claude handles 100% of git, humans never run git commands."
 }
