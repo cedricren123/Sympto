@@ -355,10 +355,17 @@ export default function HeatMapView() {
   }
 
   function handleLocateMe() {
+    // If watchPosition already has a fix, use it directly — avoids racing with the active watch
+    if (youAreHereRef.current) {
+      const { lat, lng } = youAreHereRef.current.getLatLng();
+      map.current?.flyTo([lat, lng], 17, { animate: true, duration: 0.8 });
+      return;
+    }
+    // Fallback: no fix yet, try a one-shot request
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        map.current?.flyTo([position.coords.latitude, position.coords.longitude], 14, {
+        map.current?.flyTo([position.coords.latitude, position.coords.longitude], 17, {
           animate: true,
           duration: 0.8,
         });
