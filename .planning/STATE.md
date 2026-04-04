@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Phase 1 planned — 1.1-PLAN.md and 1.2-PLAN.md created and checker-verified.
-last_updated: "2026-04-04T15:40:33.081Z"
+stopped_at: Completed 02-01-PLAN.md — lib/queries.ts and API routes implemented
+last_updated: "2026-04-04T17:33:00Z"
 progress:
-  total_phases: 2
-  completed_phases: 0
-  total_plans: 2
-  completed_plans: 0
+  total_phases: 3
+  completed_phases: 1
+  total_plans: 4
+  completed_plans: 3
 ---
 
 # Project State
@@ -19,16 +19,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-04)
 
 **Core value:** A Montreal resident opens the app, sees a live heatmap of nearby illness reports, and can submit their own in under 30 seconds — no login, no personal data.
-**Current focus:** Phase 01 — database-foundation
+**Current focus:** Phase 02 — api-layer
 
 ## Current Position
 
-Phase: 01 (database-foundation) — EXECUTING
-Plan: 1 of 2
+Phase: 02 (api-layer) — EXECUTING
+Plan: 2 of 2
 
-- **Phase:** 1 of 5 — Database Foundation
-- **Plan:** Ready to execute (2 plans: 1.1, 1.2)
-- **Status:** Executing Phase 01
+- **Phase:** 2 of 3 — API Layer
+- **Plan:** 02-01 complete; 02-02 (seed data + DB function) remaining
+- **Status:** Executing Phase 02
 
 ## Progress
 
@@ -47,6 +47,9 @@ Phase 3: ░░░░ (not started)
 - Illness-type-based expiry (not flat TTL)
 - Coarse phasing (3 phases), all quality agents enabled
 - Mode: YOLO (pause for important/decisive decisions)
+- Location fuzzing ±200m in insertReport() in lib/queries.ts — never in route handlers
+- Recovery code: 6-char base64url from crypto.randomBytes, SHA-256 hashed before storage, plaintext only returned in response
+- get_active_reports RPC function pre-typed in database.types.ts; actual DB function created in plan 02.2
 
 ## Pending Todos
 
@@ -60,6 +63,6 @@ Phase 3: ░░░░ (not started)
 ## Session Continuity
 
 Last session: 2026-04-04
-Stopped at: Phase 1 planned — 1.1-PLAN.md and 1.2-PLAN.md created and checker-verified.
+Stopped at: Completed 02-01-PLAN.md — lib/queries.ts and API routes implemented
 Resume file: None
-Next action: `/gsd:execute-phase 1` — execute Plans 1.1 and 1.2
+Next action: Execute plan 02-02 — create get_active_reports Postgres function and seed data

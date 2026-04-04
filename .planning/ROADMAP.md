@@ -66,7 +66,7 @@ Shared types and Supabase clients used across API routes and components.
 
 ### Plans
 
-#### 2.1 — Queries & API Routes
+#### 2.1 — Queries & API Routes [COMPLETE]
 PostGIS query functions and the three API routes implementing full server-side logic.
 
 **Delivers:**
@@ -74,6 +74,8 @@ PostGIS query functions and the three API routes implementing full server-side l
 - `app/api/report/route.ts` — POST: validate input, call insertReport(), return recovery code (never log IP)
 - `app/api/heatmap/route.ts` — GET: call getActiveReports(), return GeoJSON FeatureCollection with recency weight
 - `app/api/recover/route.ts` — POST: accept recovery code, call markRecovered(), return success/not-found
+
+**Summary:** .planning/phases/02-api-layer/02-01-SUMMARY.md
 
 **Success criteria:**
 - `POST /api/report` with valid body returns `{ recoveryCode: "XXXXXX" }`
