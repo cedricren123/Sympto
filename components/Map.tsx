@@ -3,15 +3,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HeatLatLngTuple, HeatLayer, Map as LeafletMap } from "leaflet";
 import {
-  Activity,
   CalendarDays,
   ChartColumnIncreasing,
   Clock3,
+  FilterX,
+  MapPinned,
   ShieldCheck,
   Stethoscope,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { MenuToggleButton } from "@/components/ui/demo";
+import { ComboboxDemo, MenuToggleButton } from "@/components/ui/demo";
+import {
+  Filter,
+  FilterOperator,
+  FilterType,
+  ReportTypeOption,
+  Timeframe,
+} from "@/components/ui/filters";
 import { useRealtimeReports } from "@/hooks/useRealtimeReports";
 import ReportForm from "@/components/ReportForm";
 
@@ -34,7 +42,9 @@ const TILE_SUBDOMAINS = ["a", "b", "c", "d"];
 const TILE_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
 const FALLBACK_ILLNESSES = ["Cold", "Flu", "Gastro", "COVID", "Other"];
+const UNKNOWN_ILLNESS_LABEL = "Unspecified symptoms";
 const MILLIS_PER_DAY = 1000 * 60 * 60 * 24;
+const USE_MOCK_DATA = process.env.NEXT_PUBLIC_USE_MOCK_HEATMAP === "true";
 
 type StatsView = "daily" | "monthly" | "illnesses";
 type RecoveryStatus = "idle" | "loading" | "success" | "error";
@@ -49,6 +59,7 @@ type NormalizedFeature = {
   weight: number;
   illnessType: string;
   createdAt: string;
+  reportType: ReportTypeOption;
 };
 
 type StatsSummary = {
@@ -72,18 +83,82 @@ function normalizeFeatures(data: HeatmapFeatureCollection): NormalizedFeature[] 
     .map((feature, index) => {
       const [lng, lat] = feature.geometry.coordinates;
       const weight = Math.max(feature.properties?.weight ?? 0.4, 0.15);
-      const illnessType =
-        feature.properties?.illness_type?.trim() || FALLBACK_ILLNESSES[index % FALLBACK_ILLNESSES.length];
+      const rawIllnessType = feature.properties?.illness_type?.trim();
+      const illnessType = rawIllnessType
+        ? rawIllnessType
+        : USE_MOCK_DATA
+          ? FALLBACK_ILLNESSES[index % FALLBACK_ILLNESSES.length]
+          : UNKNOWN_ILLNESS_LABEL;
       const createdAt = feature.properties?.created_at || fallbackCreatedAt(index, weight);
+      const reportType =
+        rawIllnessType || USE_MOCK_DATA
+          ? ReportTypeOption.KNOWN_ILLNESS
+          : ReportTypeOption.UNSPECIFIED_SYMPTOMS;
 
       return {
         coordinates: [lng, lat] as [number, number],
         weight,
         illnessType,
         createdAt,
+        reportType,
       };
     })
     .filter((feature) => Number.isFinite(feature.coordinates[0]) && Number.isFinite(feature.coordinates[1]));
+}
+
+function matchesTimeframe(createdAt: string, timeframe: Timeframe) {
+  if (timeframe === Timeframe.ALL_TIME) {
+    return true;
+  }
+
+  const createdAtTime = new Date(createdAt).getTime();
+  if (!Number.isFinite(createdAtTime)) {
+    return false;
+  }
+
+  const hoursSinceCreated = (Date.now() - createdAtTime) / (1000 * 60 * 60);
+
+  switch (timeframe) {
+    case Timeframe.PAST_24_HOURS:
+      return hoursSinceCreated <= 24;
+    case Timeframe.PAST_7_DAYS:
+      return hoursSinceCreated <= 24 * 7;
+    case Timeframe.PAST_30_DAYS:
+      return hoursSinceCreated <= 24 * 30;
+    case Timeframe.PAST_90_DAYS:
+      return hoursSinceCreated <= 24 * 90;
+    default:
+      return true;
+  }
+}
+
+function applyFilters(features: NormalizedFeature[], filters: Filter[]) {
+  if (!filters.length) {
+    return features;
+  }
+
+  return features.filter((feature) =>
+    filters.every((filter) => {
+      if (!filter.value.length) {
+        return true;
+      }
+
+      switch (filter.type) {
+        case FilterType.ILLNESS:
+          return filter.operator === FilterOperator.IS_NOT
+            ? !filter.value.includes(feature.illnessType)
+            : filter.value.includes(feature.illnessType);
+        case FilterType.TIMEFRAME:
+          return matchesTimeframe(feature.createdAt, filter.value[0] as Timeframe);
+        case FilterType.REPORT_TYPE:
+          return filter.operator === FilterOperator.IS_NOT
+            ? feature.reportType !== filter.value[0]
+            : feature.reportType === filter.value[0];
+        default:
+          return true;
+      }
+    }),
+  );
 }
 
 function buildStats(features: NormalizedFeature[]): StatsSummary {
@@ -154,7 +229,8 @@ export default function HeatMapView() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isMapReady, setIsMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
-  const [statsFeatures, setStatsFeatures] = useState<NormalizedFeature[]>([]);
+  const [allFeatures, setAllFeatures] = useState<NormalizedFeature[]>([]);
+  const [filters, setFilters] = useState<Filter[]>([]);
 
   const refreshHeatmap = useCallback(async () => {
     try {
@@ -163,14 +239,7 @@ export default function HeatMapView() {
 
       const data = (await response.json()) as HeatmapFeatureCollection;
       const normalized = normalizeFeatures(data);
-      const points: HeatLatLngTuple[] = normalized.map((feature) => [
-        feature.coordinates[1],
-        feature.coordinates[0],
-        feature.weight,
-      ]);
-
-      heatLayerRef.current?.setLatLngs(points);
-      setStatsFeatures(normalized);
+      setAllFeatures(normalized);
     } catch {
       // Silent fail — next realtime event will retry naturally.
     }
@@ -328,6 +397,21 @@ export default function HeatMapView() {
     };
   }, [refreshHeatmap]);
 
+  const filteredFeatures = applyFilters(allFeatures, filters);
+  const availableIllnesses = Array.from(new Set(allFeatures.map((feature) => feature.illnessType))).sort((a, b) =>
+    a.localeCompare(b),
+  );
+
+  useEffect(() => {
+    const points: HeatLatLngTuple[] = filteredFeatures.map((feature) => [
+      feature.coordinates[1],
+      feature.coordinates[0],
+      feature.weight,
+    ]);
+
+    heatLayerRef.current?.setLatLngs(points);
+  }, [filteredFeatures]);
+
   async function handleRecoverySubmit() {
     if (!recoveryCode.trim()) return;
     setRecoveryStatus("loading");
@@ -376,7 +460,7 @@ export default function HeatMapView() {
     );
   }
 
-  const stats = buildStats(statsFeatures);
+  const stats = buildStats(filteredFeatures);
   const chartData =
     statsView === "daily"
       ? stats.dailyBuckets
@@ -384,7 +468,7 @@ export default function HeatMapView() {
         ? stats.monthlyBuckets
         : stats.illnessBuckets.map((bucket) => ({ label: bucket.label, value: bucket.value }));
   const maxChartValue = Math.max(...chartData.map((item) => item.value), 1);
-  const usesMockData = process.env.NEXT_PUBLIC_USE_MOCK_HEATMAP === "true";
+  const usesMockData = USE_MOCK_DATA;
 
   return (
     <div className="relative h-screen w-full bg-[#dbe6f3]">
@@ -403,9 +487,41 @@ export default function HeatMapView() {
         </div>
       ) : null}
 
-      <div className="absolute left-4 top-4 z-[700]">
+      <div className="absolute left-4 top-4 z-[700] flex max-w-[calc(100vw-2rem)] items-center gap-3">
         <MenuToggleButton open={sidePanelOpen} onToggle={() => setSidePanelOpen((prev) => !prev)} />
+
+        <div
+          className={`z-[620] max-w-[calc(100vw-6.5rem)] transition-all duration-200 ${
+            sidePanelOpen ? "pointer-events-none opacity-0" : "opacity-100"
+          }`}
+        >
+          <div className="w-fit max-w-full rounded-2xl border border-white/70 bg-white/90 px-2 py-1.5 shadow-lg backdrop-blur-md">
+            <ComboboxDemo
+              availableIllnesses={availableIllnesses}
+              filters={filters}
+              setFilters={setFilters}
+              totalReports={allFeatures.length}
+              visibleReports={filteredFeatures.length}
+            />
+          </div>
+        </div>
       </div>
+
+      {!mapError && filters.length > 0 && filteredFeatures.length === 0 ? (
+        <div className="absolute left-4 right-4 top-24 z-[650] rounded-2xl border border-amber-200 bg-white/92 p-4 shadow-lg backdrop-blur-md md:left-auto md:right-4 md:w-[320px]">
+          <div className="flex items-start gap-3">
+            <div className="rounded-2xl bg-amber-100 p-2 text-amber-700">
+              <FilterX className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-slate-900">No reports match these filters</p>
+              <p className="mt-1 text-sm text-slate-500">
+                Try a wider time frame or include more illnesses to bring data back onto the map.
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {sidePanelOpen ? (
         <button
@@ -502,6 +618,9 @@ export default function HeatMapView() {
                 <div className="rounded-2xl bg-slate-50 p-3">
                   <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Active</p>
                   <p className="mt-2 text-2xl font-semibold text-slate-900">{stats.totalReports}</p>
+                  {filters.length > 0 ? (
+                    <p className="mt-1 text-xs text-slate-500">{allFeatures.length} total before filtering</p>
+                  ) : null}
                 </div>
                 <div className="rounded-2xl bg-slate-50 p-3">
                   <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Today</p>
@@ -598,11 +717,11 @@ export default function HeatMapView() {
 
               <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="flex items-center gap-2 text-sm font-medium text-slate-500">
-                  <Activity className="h-4 w-4" />
-                  Quick guidance
+                  <MapPinned className="h-4 w-4" />
+                  Map guidance
                 </div>
                 <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Use the map for neighborhood awareness, not diagnosis. Trends show what people are reporting nearby right now.
+                  Filter by illness, timeframe, and report type to focus the live map on the signals you care about. Use it for neighborhood awareness, not diagnosis.
                 </p>
               </div>
             </section>
