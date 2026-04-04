@@ -31,6 +31,9 @@ export default function Map() {
   const map = useRef<LeafletMap | null>(null);
   const heatLayerRef = useRef<HeatLayer | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [recoveryExpanded, setRecoveryExpanded] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [recoveryStatus, setRecoveryStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isMapReady, setIsMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
@@ -174,6 +177,33 @@ export default function Map() {
     };
   }, [refreshHeatmap]);
 
+  function handleMenuClose() {
+    setMenuOpen(false);
+    setRecoveryExpanded(false);
+    setRecoveryCode("");
+    setRecoveryStatus("idle");
+  }
+
+  async function handleRecoverySubmit() {
+    if (!recoveryCode.trim()) return;
+    setRecoveryStatus("loading");
+    try {
+      const res = await fetch("/api/recover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recoveryCode: recoveryCode.trim().toUpperCase() }),
+      });
+      if (res.ok) {
+        setRecoveryStatus("success");
+        setTimeout(handleMenuClose, 1800);
+      } else {
+        setRecoveryStatus("error");
+      }
+    } catch {
+      setRecoveryStatus("error");
+    }
+  }
+
   function handleLocateMe() {
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(
@@ -207,20 +237,83 @@ export default function Map() {
 
       <div className="absolute right-4 top-4 z-10">
         <button
-          onClick={() => setMenuOpen((prev) => !prev)}
+          onClick={() => menuOpen ? handleMenuClose() : setMenuOpen(true)}
           className="rounded-full bg-white/90 px-3 py-2 text-sm font-medium text-gray-700 shadow"
           aria-label="Open menu"
         >
           &middot;&middot;&middot;
         </button>
         {menuOpen ? (
-          <div className="mt-2 min-w-[160px] rounded-xl bg-white p-2 shadow-xl">
+          <div className="mt-2 min-w-[200px] rounded-xl bg-white p-2 shadow-xl">
+
+            {/* "I'm better now" row — always visible */}
             <div
-              className="cursor-pointer rounded-lg px-3 py-2 text-sm text-gray-800 hover:bg-gray-100"
-              onClick={() => setMenuOpen(false)}
+              className="cursor-pointer rounded-lg px-3 py-2 min-h-[44px] text-sm text-gray-800 hover:bg-gray-100 flex items-center justify-between"
+              onClick={() => setRecoveryExpanded((prev) => !prev)}
             >
-              I&apos;m better now
+              <span>I&apos;m better now</span>
+              {/* Chevron: rotates when expanded */}
+              <svg
+                className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${recoveryExpanded ? "rotate-180" : ""}`}
+                viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                strokeLinecap="round" strokeLinejoin="round"
+              >
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
             </div>
+
+            {/* Inline expansion */}
+            {recoveryExpanded ? (
+              <div className="px-3 pb-2 pt-1">
+
+                {/* Success state */}
+                {recoveryStatus === "success" ? (
+                  <p className="text-sm text-green-700 font-medium py-2 text-center">
+                    Your report has been removed
+                  </p>
+                ) : (
+                  <>
+                    <input
+                      type="text"
+                      value={recoveryCode}
+                      onChange={(e) => {
+                        setRecoveryCode(e.target.value.toUpperCase());
+                        if (recoveryStatus === "error") setRecoveryStatus("idle");
+                      }}
+                      maxLength={6}
+                      placeholder="Enter 6-char code"
+                      className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm font-mono tracking-widest text-gray-900 placeholder:font-sans placeholder:tracking-normal focus:border-pink-400 focus:outline-none"
+                      autoCapitalize="characters"
+                      autoCorrect="off"
+                      spellCheck={false}
+                    />
+
+                    {/* Inline error */}
+                    {recoveryStatus === "error" ? (
+                      <p className="mt-1 text-xs text-red-600">
+                        Code not found. Check and try again.
+                      </p>
+                    ) : null}
+
+                    <button
+                      onClick={handleRecoverySubmit}
+                      disabled={recoveryCode.trim().length !== 6 || recoveryStatus === "loading"}
+                      className="mt-2 w-full rounded-full bg-pink-500 py-2 text-sm font-semibold text-white disabled:opacity-40 active:bg-pink-600"
+                    >
+                      {recoveryStatus === "loading" ? (
+                        <span className="flex items-center justify-center gap-2">
+                          <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                          Checking...
+                        </span>
+                      ) : (
+                        "Remove my report"
+                      )}
+                    </button>
+                  </>
+                )}
+              </div>
+            ) : null}
+
           </div>
         ) : null}
       </div>
