@@ -57,7 +57,8 @@
 - [ ] **INFR-01**: Next.js app runs locally with `npm run dev`
 - [ ] **INFR-02**: Environment variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `STADIA_MAPS_API_KEY`
 - [ ] **INFR-03**: Deployed to Vercel (production URL accessible for demo)
-- [ ] **INFR-04**: `supabase/migrations/` contains all schema SQL (reproducible setup)
+- [ ] **INFR-04**: `supabase/migrations/` contains all schema SQL as committed artifacts (reproducible setup and version control)
+- [ ] **INFR-05**: All database operations (schema creation, migrations, seeding, SQL queries) performed via Supabase MCP tools — not `supabase db push`, not the dashboard
 
 ## v2 Requirements
 
@@ -96,6 +97,7 @@
 | INFR-01 | Phase 1 | Pending |
 | INFR-02 | Phase 1 | Pending |
 | INFR-04 | Phase 1 | Pending |
+| INFR-05 | Phase 1 | Pending |
 | REPT-01 | Phase 2 | Pending |
 | REPT-02 | Phase 2 | Pending |
 | REPT-03 | Phase 2 | Pending |
@@ -123,10 +125,10 @@
 | INFR-03 | Phase 5 | Pending |
 
 **Coverage:**
-- v1 requirements: 33 total
-- Mapped to phases: 33
+- v1 requirements: 34 total
+- Mapped to phases: 34
 - Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-04-04*
-*Last updated: 2026-04-04 after initial definition*
+*Last updated: 2026-04-04 — added INFR-05 for Supabase MCP tooling*

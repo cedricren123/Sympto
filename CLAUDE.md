@@ -13,6 +13,10 @@ Anonymous crowdsourced illness reporting map for Montreal. Users report symptoms
 - Hosting: Vercel
 - Map tiles: Stadia Maps (free tier)
 
+Supabase MCP is connected and scoped to this project.
+Use MCP tools for all database operations — table creation, SQL execution, PostGIS setup, seeding, and schema inspection.
+Never ask the human to run SQL manually in the dashboard.
+
 ## Dev Commands
 
 ```bash

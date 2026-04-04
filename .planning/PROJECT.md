@@ -60,6 +60,7 @@ A Montreal resident opens the app, sees a live heatmap of nearby illness reports
 - **Demo goal**: Full flow end-to-end — submit a report and see it appear on the live heatmap in real time.
 - **File ownership**: Seb owns `supabase/`, `lib/`, `app/api/`, `types/`. Cedric owns `app/`, `components/`, `public/`. Shared files require coordination.
 - **Mobile-first**: Most users will be on phones.
+- **Database tooling**: Supabase MCP server is connected and scoped to this project. All database operations — schema creation, migrations, seeding, type generation, SQL queries — must use MCP tools (`mcp__supabase__apply_migration`, `mcp__supabase__execute_sql`, `mcp__supabase__list_tables`, `mcp__supabase__generate_typescript_types`). Do not use `supabase db push` or the Supabase dashboard for schema work.
 
 ## Constraints
 
@@ -87,4 +88,4 @@ Never ask the human to run a git command.
 
 ---
 
-_Last updated: 2026-04-04 after initial questioning_
+_Last updated: 2026-04-04 — added Supabase MCP tooling note_
