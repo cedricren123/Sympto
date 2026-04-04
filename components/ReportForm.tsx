@@ -425,7 +425,7 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
           className={`relative flex w-full max-w-md flex-col rounded-2xl bg-white shadow-2xl transition-all duration-300 ${
             open ? "scale-100 opacity-100" : "pointer-events-none scale-95 opacity-0"
           }`}
-          style={{ maxHeight: "85vh" }}
+          style={{ maxHeight: "85dvh", paddingBottom: "env(safe-area-inset-bottom)" }}
           onClick={(e) => e.stopPropagation()}
         >
 

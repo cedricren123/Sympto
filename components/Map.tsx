@@ -612,7 +612,8 @@ export default function HeatMapView() {
 
       <button
         onClick={handleLocateMe}
-        className="absolute bottom-24 right-4 z-[500] rounded-full bg-white/90 p-3 shadow-lg"
+        className="absolute right-4 z-[500] rounded-full bg-white/90 p-3 shadow-lg"
+        style={{ bottom: "max(6rem, calc(env(safe-area-inset-bottom) + 5rem))" }}
         aria-label="Locate me"
       >
         <svg
@@ -632,7 +633,8 @@ export default function HeatMapView() {
       </button>
 
       <button
-        className="absolute bottom-8 left-1/2 z-[500] -translate-x-1/2 rounded-full bg-pink-500 px-8 py-4 text-base font-semibold text-white shadow-xl hover:bg-pink-600"
+        className="absolute left-1/2 z-[500] -translate-x-1/2 rounded-full bg-pink-500 px-8 py-4 text-base font-semibold text-white shadow-xl hover:bg-pink-600"
+        style={{ bottom: "max(2rem, calc(env(safe-area-inset-bottom) + 1rem))" }}
         onClick={() => setDrawerOpen(true)}
       >
         Report illness
