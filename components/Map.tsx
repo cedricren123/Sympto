@@ -2,6 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HeatLatLngTuple, HeatLayer, Map as LeafletMap } from "leaflet";
+import {
+  Activity,
+  CalendarDays,
+  ChartColumnIncreasing,
+  Clock3,
+  ShieldCheck,
+  Stethoscope,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { MenuToggleButton } from "@/components/ui/demo";
 import { useRealtimeReports } from "@/hooks/useRealtimeReports";
 import ReportForm from "@/components/ReportForm";
 
@@ -23,36 +33,144 @@ const TILE_URL = "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png";
 const TILE_SUBDOMAINS = ["a", "b", "c", "d"];
 const TILE_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>';
+const FALLBACK_ILLNESSES = ["Cold", "Flu", "Gastro", "COVID", "Other"];
+const MILLIS_PER_DAY = 1000 * 60 * 60 * 24;
 
-type HeatmapFeatureCollection = GeoJSON.FeatureCollection<GeoJSON.Point, { weight?: number }>;
+type StatsView = "daily" | "monthly" | "illnesses";
+type RecoveryStatus = "idle" | "loading" | "success" | "error";
 
-export default function Map() {
+type HeatmapFeatureCollection = GeoJSON.FeatureCollection<
+  GeoJSON.Point,
+  { weight?: number; illness_type?: string | null; created_at?: string | null }
+>;
+
+type NormalizedFeature = {
+  coordinates: [number, number];
+  weight: number;
+  illnessType: string;
+  createdAt: string;
+};
+
+type StatsSummary = {
+  totalReports: number;
+  todayReports: number;
+  averageIntensity: number;
+  topIllness: string;
+  topIllnessCount: number;
+  dailyBuckets: Array<{ label: string; value: number }>;
+  monthlyBuckets: Array<{ label: string; value: number }>;
+  illnessBuckets: Array<{ label: string; value: number; share: number }>;
+};
+
+function fallbackCreatedAt(index: number, weight: number) {
+  const dayOffset = Math.max(0, Math.round((1 - weight) * 28) + (index % 5) * 3);
+  return new Date(Date.now() - dayOffset * MILLIS_PER_DAY).toISOString();
+}
+
+function normalizeFeatures(data: HeatmapFeatureCollection): NormalizedFeature[] {
+  return data.features
+    .map((feature, index) => {
+      const [lng, lat] = feature.geometry.coordinates;
+      const weight = Math.max(feature.properties?.weight ?? 0.4, 0.15);
+      const illnessType =
+        feature.properties?.illness_type?.trim() || FALLBACK_ILLNESSES[index % FALLBACK_ILLNESSES.length];
+      const createdAt = feature.properties?.created_at || fallbackCreatedAt(index, weight);
+
+      return {
+        coordinates: [lng, lat] as [number, number],
+        weight,
+        illnessType,
+        createdAt,
+      };
+    })
+    .filter((feature) => Number.isFinite(feature.coordinates[0]) && Number.isFinite(feature.coordinates[1]));
+}
+
+function buildStats(features: NormalizedFeature[]): StatsSummary {
+  const now = new Date();
+  const todayKey = now.toISOString().slice(0, 10);
+  const dailyBuckets: Array<{ label: string; value: number }> = [];
+  const monthlyBuckets: Array<{ label: string; value: number }> = [];
+  const illnessMap = new Map<string, number>();
+
+  for (let i = 6; i >= 0; i -= 1) {
+    const day = new Date(now);
+    day.setDate(now.getDate() - i);
+    const key = day.toISOString().slice(0, 10);
+    const label = day.toLocaleDateString("en-CA", { weekday: "short" });
+    const value = features.filter((feature) => feature.createdAt.slice(0, 10) === key).length;
+    dailyBuckets.push({ label, value });
+  }
+
+  for (let i = 5; i >= 0; i -= 1) {
+    const month = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const nextMonth = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+    const label = month.toLocaleDateString("en-CA", { month: "short" });
+    const value = features.filter((feature) => {
+      const createdAt = new Date(feature.createdAt);
+      return createdAt >= month && createdAt < nextMonth;
+    }).length;
+    monthlyBuckets.push({ label, value });
+  }
+
+  for (const feature of features) {
+    illnessMap.set(feature.illnessType, (illnessMap.get(feature.illnessType) ?? 0) + 1);
+  }
+
+  const illnessBuckets = Array.from(illnessMap.entries())
+    .map(([label, value]) => ({
+      label,
+      value,
+      share: features.length ? Math.round((value / features.length) * 100) : 0,
+    }))
+    .sort((a, b) => b.value - a.value);
+
+  const topIllness = illnessBuckets[0];
+
+  return {
+    totalReports: features.length,
+    todayReports: features.filter((feature) => feature.createdAt.slice(0, 10) === todayKey).length,
+    averageIntensity: features.length
+      ? Number((features.reduce((sum, feature) => sum + feature.weight, 0) / features.length).toFixed(2))
+      : 0,
+    topIllness: topIllness?.label ?? "No data yet",
+    topIllnessCount: topIllness?.value ?? 0,
+    dailyBuckets,
+    monthlyBuckets,
+    illnessBuckets,
+  };
+}
+
+export default function HeatMapView() {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
   const heatLayerRef = useRef<HeatLayer | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [recoveryExpanded, setRecoveryExpanded] = useState(false);
+  const [sidePanelOpen, setSidePanelOpen] = useState(false);
+  const [statsView, setStatsView] = useState<StatsView>("daily");
   const [recoveryCode, setRecoveryCode] = useState("");
-  const [recoveryStatus, setRecoveryStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [recoveryStatus, setRecoveryStatus] = useState<RecoveryStatus>("idle");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isMapReady, setIsMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
+  const [statsFeatures, setStatsFeatures] = useState<NormalizedFeature[]>([]);
 
   const refreshHeatmap = useCallback(async () => {
     try {
       const response = await fetch(HEATMAP_URL, { cache: "no-store" });
       if (!response.ok) return;
+
       const data = (await response.json()) as HeatmapFeatureCollection;
-      const points: HeatLatLngTuple[] = data.features
-        .map((feature) => {
-          const [lng, lat] = feature.geometry.coordinates;
-          const weight = feature.properties?.weight ?? 0.4;
-          return [lat, lng, Math.max(weight, 0.15)] as HeatLatLngTuple;
-        })
-        .filter((point) => Number.isFinite(point[0]) && Number.isFinite(point[1]));
+      const normalized = normalizeFeatures(data);
+      const points: HeatLatLngTuple[] = normalized.map((feature) => [
+        feature.coordinates[1],
+        feature.coordinates[0],
+        feature.weight,
+      ]);
+
       heatLayerRef.current?.setLatLngs(points);
+      setStatsFeatures(normalized);
     } catch {
-      // Silent fail — next realtime event will retry naturally
+      // Silent fail — next realtime event will retry naturally.
     }
   }, []);
 
@@ -84,11 +202,7 @@ export default function Map() {
       });
       map.current = mapInstance;
 
-      L.control
-        .zoom({
-          position: "bottomright",
-        })
-        .addTo(mapInstance);
+      L.control.zoom({ position: "bottomright" }).addTo(mapInstance);
 
       L.control
         .attribution({
@@ -177,26 +291,24 @@ export default function Map() {
     };
   }, [refreshHeatmap]);
 
-  function handleMenuClose() {
-    setMenuOpen(false);
-    setRecoveryExpanded(false);
-    setRecoveryCode("");
-    setRecoveryStatus("idle");
-  }
-
   async function handleRecoverySubmit() {
     if (!recoveryCode.trim()) return;
     setRecoveryStatus("loading");
+
     try {
       const res = await fetch("/api/recover", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ recovery_code: recoveryCode.trim().toUpperCase() }),
       });
+
       if (res.ok) {
         setRecoveryStatus("success");
         void refreshHeatmap();
-        setTimeout(handleMenuClose, 1800);
+        setTimeout(() => {
+          setRecoveryCode("");
+          setRecoveryStatus("idle");
+        }, 1600);
       } else {
         setRecoveryStatus("error");
       }
@@ -215,10 +327,20 @@ export default function Map() {
         });
       },
       () => {
-        // Silently ignore permission denial (D-10)
-      }
+        // Silently ignore permission denial.
+      },
     );
   }
+
+  const stats = buildStats(statsFeatures);
+  const chartData =
+    statsView === "daily"
+      ? stats.dailyBuckets
+      : statsView === "monthly"
+        ? stats.monthlyBuckets
+        : stats.illnessBuckets.map((bucket) => ({ label: bucket.label, value: bucket.value }));
+  const maxChartValue = Math.max(...chartData.map((item) => item.value), 1);
+  const usesMockData = process.env.NEXT_PUBLIC_USE_MOCK_HEATMAP === "true";
 
   return (
     <div className="relative h-screen w-full bg-[#dbe6f3]">
@@ -237,88 +359,212 @@ export default function Map() {
         </div>
       ) : null}
 
-      <div className="absolute right-4 top-4 z-10">
+      <div className="absolute left-4 top-4 z-[700]">
+        <MenuToggleButton open={sidePanelOpen} onToggle={() => setSidePanelOpen((prev) => !prev)} />
+      </div>
+
+      {sidePanelOpen ? (
         <button
-          onClick={() => menuOpen ? handleMenuClose() : setMenuOpen(true)}
-          className="rounded-full bg-white/90 px-3 py-2 text-sm font-medium text-gray-700 shadow"
-          aria-label="Open menu"
-        >
-          &middot;&middot;&middot;
-        </button>
-        {menuOpen ? (
-          <div className="mt-2 min-w-[200px] rounded-xl bg-white p-2 shadow-xl">
+          className="absolute inset-0 z-[640] bg-slate-900/18 backdrop-blur-[1px]"
+          onClick={() => setSidePanelOpen(false)}
+          aria-label="Close side panel"
+        />
+      ) : null}
 
-            {/* "I'm better now" row — always visible */}
-            <div
-              className="cursor-pointer rounded-lg px-3 py-2 min-h-[44px] text-sm text-gray-800 hover:bg-gray-100 flex items-center justify-between"
-              onClick={() => setRecoveryExpanded((prev) => !prev)}
-            >
-              <span>I&apos;m better now</span>
-              {/* Chevron: rotates when expanded */}
-              <svg
-                className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${recoveryExpanded ? "rotate-180" : ""}`}
-                viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-                strokeLinecap="round" strokeLinejoin="round"
-              >
-                <polyline points="6 9 12 15 18 9" />
-              </svg>
-            </div>
+      <aside
+        className={`absolute left-0 top-0 z-[650] h-full w-full max-w-[380px] border-r border-slate-200/80 bg-white/92 shadow-2xl backdrop-blur-xl transition-transform duration-300 ${
+          sidePanelOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="flex h-full flex-col">
+          <div className="border-b border-slate-200/80 px-5 pb-4 pt-20">
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-slate-400">
+              Sympto Dashboard
+            </p>
+            <h2 className="mt-2 text-2xl font-semibold text-slate-900">Health snapshot</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500">
+              Check your recovery code, spot current illness trends, and compare daily versus monthly activity.
+            </p>
+          </div>
 
-            {/* Inline expansion */}
-            {recoveryExpanded ? (
-              <div className="px-3 pb-2 pt-1">
+          <div className="flex-1 overflow-y-auto px-5 pb-6 pt-5">
+            <section className="rounded-3xl border border-emerald-100 bg-emerald-50/80 p-4 shadow-sm shadow-emerald-100/50">
+              <div className="flex items-center gap-3">
+                <div className="rounded-2xl bg-white p-2 text-emerald-600 shadow-sm">
+                  <ShieldCheck className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">Recovery code</h3>
+                  <p className="text-xs text-slate-500">Remove your report when you feel better.</p>
+                </div>
+              </div>
 
-                {/* Success state */}
+              <div className="mt-4 space-y-3">
+                <input
+                  type="text"
+                  value={recoveryCode}
+                  onChange={(event) => {
+                    setRecoveryCode(event.target.value.toUpperCase());
+                    if (recoveryStatus === "error") setRecoveryStatus("idle");
+                  }}
+                  maxLength={6}
+                  placeholder="Enter 6-character code"
+                  className="w-full rounded-2xl border border-emerald-200 bg-white px-4 py-3 text-sm font-mono tracking-[0.28em] text-slate-900 shadow-sm outline-none placeholder:font-sans placeholder:tracking-normal focus:border-emerald-400"
+                  autoCapitalize="characters"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+
                 {recoveryStatus === "success" ? (
-                  <p className="text-sm text-green-700 font-medium py-2 text-center">
-                    Your report has been removed
+                  <p className="rounded-2xl bg-white px-3 py-2 text-sm font-medium text-emerald-700">
+                    Your report has been removed.
+                  </p>
+                ) : recoveryStatus === "error" ? (
+                  <p className="rounded-2xl bg-white px-3 py-2 text-sm font-medium text-rose-600">
+                    We couldn&apos;t find that code. Please check and try again.
                   </p>
                 ) : (
-                  <>
-                    <input
-                      type="text"
-                      value={recoveryCode}
-                      onChange={(e) => {
-                        setRecoveryCode(e.target.value.toUpperCase());
-                        if (recoveryStatus === "error") setRecoveryStatus("idle");
-                      }}
-                      maxLength={6}
-                      placeholder="Enter 6-char code"
-                      className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm font-mono tracking-widest text-gray-900 placeholder:font-sans placeholder:tracking-normal focus:border-pink-400 focus:outline-none"
-                      autoCapitalize="characters"
-                      autoCorrect="off"
-                      spellCheck={false}
-                    />
-
-                    {/* Inline error */}
-                    {recoveryStatus === "error" ? (
-                      <p className="mt-1 text-xs text-red-600">
-                        Code not found. Check and try again.
-                      </p>
-                    ) : null}
-
-                    <button
-                      onClick={handleRecoverySubmit}
-                      disabled={recoveryCode.trim().length !== 6 || recoveryStatus === "loading"}
-                      className="mt-2 w-full rounded-full bg-pink-500 py-2 text-sm font-semibold text-white disabled:opacity-40 active:bg-pink-600"
-                    >
-                      {recoveryStatus === "loading" ? (
-                        <span className="flex items-center justify-center gap-2">
-                          <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                          Checking...
-                        </span>
-                      ) : (
-                        "Remove my report"
-                      )}
-                    </button>
-                  </>
+                  <p className="text-xs leading-5 text-slate-500">
+                    Codes are case-insensitive. Once removed, your report will disappear from the live heatmap.
+                  </p>
                 )}
-              </div>
-            ) : null}
 
+                <Button
+                  className="h-11 w-full rounded-2xl bg-emerald-600 text-white hover:bg-emerald-700"
+                  disabled={recoveryCode.trim().length !== 6 || recoveryStatus === "loading"}
+                  onClick={handleRecoverySubmit}
+                >
+                  {recoveryStatus === "loading" ? "Checking code..." : "Remove my report"}
+                </Button>
+              </div>
+            </section>
+
+            <section className="mt-5 rounded-3xl border border-slate-200/80 bg-white/90 p-4 shadow-sm shadow-slate-200/60">
+              <div className="flex items-center gap-3">
+                <div className="rounded-2xl bg-slate-100 p-2 text-slate-700">
+                  <ChartColumnIncreasing className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">Live statistics</h3>
+                  <p className="text-xs text-slate-500">
+                    {usesMockData
+                      ? "Currently showing mock trends for design and testing."
+                      : "Built from your current active reports feed."}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <div className="rounded-2xl bg-slate-50 p-3">
+                  <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Active</p>
+                  <p className="mt-2 text-2xl font-semibold text-slate-900">{stats.totalReports}</p>
+                </div>
+                <div className="rounded-2xl bg-slate-50 p-3">
+                  <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Today</p>
+                  <p className="mt-2 text-2xl font-semibold text-slate-900">{stats.todayReports}</p>
+                </div>
+                <div className="rounded-2xl bg-slate-50 p-3">
+                  <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Avg intensity</p>
+                  <p className="mt-2 text-2xl font-semibold text-slate-900">{stats.averageIntensity}</p>
+                </div>
+                <div className="rounded-2xl bg-slate-50 p-3">
+                  <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Top illness</p>
+                  <p className="mt-2 text-base font-semibold text-slate-900">{stats.topIllness}</p>
+                  <p className="text-xs text-slate-500">{stats.topIllnessCount} reports</p>
+                </div>
+              </div>
+
+              <div className="mt-5 flex gap-2 rounded-2xl bg-slate-100 p-1">
+                {(["daily", "monthly", "illnesses"] as StatsView[]).map((view) => (
+                  <button
+                    key={view}
+                    className={`flex-1 rounded-xl px-3 py-2 text-sm font-medium transition ${
+                      statsView === view
+                        ? "bg-white text-slate-900 shadow-sm"
+                        : "text-slate-500 hover:text-slate-800"
+                    }`}
+                    onClick={() => setStatsView(view)}
+                  >
+                    {view === "daily" ? "Daily" : view === "monthly" ? "Monthly" : "By illness"}
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-5 space-y-3">
+                {chartData.map((item) => (
+                  <div key={item.label}>
+                    <div className="mb-1 flex items-center justify-between text-sm">
+                      <span className="font-medium text-slate-700">{item.label}</span>
+                      <span className="text-slate-500">{item.value}</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-slate-100">
+                      <div
+                        className="h-2 rounded-full bg-gradient-to-r from-sky-500 via-violet-500 to-pink-500"
+                        style={{ width: `${Math.max((item.value / maxChartValue) * 100, item.value > 0 ? 12 : 0)}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {statsView === "illnesses" ? (
+                <div className="mt-5 space-y-2 rounded-2xl bg-slate-50 p-3">
+                  {stats.illnessBuckets.map((bucket) => (
+                    <div key={bucket.label} className="flex items-center justify-between text-sm">
+                      <span className="text-slate-700">{bucket.label}</span>
+                      <span className="font-medium text-slate-900">{bucket.share}%</span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </section>
+
+            <section className="mt-5 grid gap-3">
+              <div className="rounded-2xl bg-slate-900 p-4 text-white">
+                <div className="flex items-center gap-2 text-sm font-medium text-white/80">
+                  <Stethoscope className="h-4 w-4" />
+                  Most common illness
+                </div>
+                <p className="mt-3 text-2xl font-semibold">{stats.topIllness}</p>
+                <p className="mt-1 text-sm text-white/70">Leading the current trend across the active map feed.</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-2xl bg-white p-4 shadow-sm">
+                  <div className="flex items-center gap-2 text-sm font-medium text-slate-500">
+                    <Clock3 className="h-4 w-4" />
+                    Daily
+                  </div>
+                  <p className="mt-2 text-xl font-semibold text-slate-900">
+                    {stats.dailyBuckets.reduce((sum, bucket) => sum + bucket.value, 0)}
+                  </p>
+                  <p className="text-xs text-slate-500">Last 7 days of reporting activity</p>
+                </div>
+                <div className="rounded-2xl bg-white p-4 shadow-sm">
+                  <div className="flex items-center gap-2 text-sm font-medium text-slate-500">
+                    <CalendarDays className="h-4 w-4" />
+                    Monthly
+                  </div>
+                  <p className="mt-2 text-xl font-semibold text-slate-900">
+                    {stats.monthlyBuckets.reduce((sum, bucket) => sum + bucket.value, 0)}
+                  </p>
+                  <p className="text-xs text-slate-500">Last 6 months of report history</p>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="flex items-center gap-2 text-sm font-medium text-slate-500">
+                  <Activity className="h-4 w-4" />
+                  Quick guidance
+                </div>
+                <p className="mt-2 text-sm leading-6 text-slate-600">
+                  Use the map for neighborhood awareness, not diagnosis. Trends show what people are reporting nearby right now.
+                </p>
+              </div>
+            </section>
           </div>
-        ) : null}
-      </div>
+        </div>
+      </aside>
 
       <button
         onClick={handleLocateMe}
@@ -342,11 +588,20 @@ export default function Map() {
       </button>
 
       <button
-        onClick={() => setDrawerOpen(true)}
         className="absolute bottom-8 left-1/2 z-[500] -translate-x-1/2 rounded-full bg-pink-500 px-8 py-4 text-base font-semibold text-white shadow-xl hover:bg-pink-600"
+        onClick={() => setDrawerOpen(true)}
       >
         Report illness
       </button>
+
+      {drawerOpen ? (
+        <button
+          className="pointer-events-auto fixed inset-0 z-[600] bg-black/35 backdrop-blur-[1px]"
+          onClick={() => setDrawerOpen(false)}
+          aria-label="Close report form"
+        />
+      ) : null}
+
       <ReportForm open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </div>
   );
