@@ -471,7 +471,7 @@ export default function HeatMapView() {
   const usesMockData = USE_MOCK_DATA;
 
   return (
-    <div className="relative h-screen w-full bg-[#dbe6f3]">
+    <div className="relative w-full bg-[#dbe6f3]" style={{ height: "100dvh" }}>
       <div ref={mapContainer} className="absolute inset-0" />
 
       {!isMapReady && !mapError ? (
@@ -735,7 +735,7 @@ export default function HeatMapView() {
       <button
         onClick={handleLocateMe}
         className="absolute right-4 z-[500] rounded-full bg-white/90 p-3 shadow-lg"
-        style={{ bottom: "max(6rem, calc(env(safe-area-inset-bottom) + 5rem))" }}
+        style={{ bottom: "max(5.5rem, calc(env(safe-area-inset-bottom) + 1rem))" }}
         aria-label="Locate me"
       >
         <svg
@@ -756,7 +756,7 @@ export default function HeatMapView() {
 
       <button
         className="absolute left-1/2 z-[500] -translate-x-1/2 rounded-full bg-pink-500 px-8 py-4 text-base font-semibold text-white shadow-xl hover:bg-pink-600"
-        style={{ bottom: "max(2rem, calc(env(safe-area-inset-bottom) + 1rem))" }}
+        style={{ bottom: "max(2rem, env(safe-area-inset-bottom))" }}
         onClick={() => setDrawerOpen(true)}
       >
         Report illness
