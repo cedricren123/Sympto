@@ -3,13 +3,13 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 02-01-PLAN.md — lib/queries.ts and API routes implemented
-last_updated: "2026-04-04T17:33:00Z"
+stopped_at: Phase 02 complete — API routes, DB function, and 200 seed reports done
+last_updated: "2026-04-04T18:30:00Z"
 progress:
   total_phases: 3
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 4
-  completed_plans: 3
+  completed_plans: 4
 ---
 
 # Project State
@@ -19,16 +19,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-04)
 
 **Core value:** A Montreal resident opens the app, sees a live heatmap of nearby illness reports, and can submit their own in under 30 seconds — no login, no personal data.
-**Current focus:** Phase 02 — api-layer
+**Current focus:** Phase 03 — Map & Realtime (Cedric)
 
 ## Current Position
 
-Phase: 02 (api-layer) — EXECUTING
-Plan: 2 of 2
+Phase: 02 (api-layer) — COMPLETE
+Plan: 2 of 2 — all done
 
-- **Phase:** 2 of 3 — API Layer
-- **Plan:** 02-01 complete; 02-02 (seed data + DB function) remaining
-- **Status:** Executing Phase 02
+- **Phase:** 2 of 3 — API Layer ✓
+- **Plan:** Both 02-01 and 02-02 complete
+- **Status:** Phase 02 complete — ready for verify-phase or advancing to Phase 03
 
 ## Progress
 
@@ -63,6 +63,6 @@ Phase 3: ░░░░ (not started)
 ## Session Continuity
 
 Last session: 2026-04-04
-Stopped at: Completed 02-01-PLAN.md — lib/queries.ts and API routes implemented
+Stopped at: Phase 02 complete — all API routes, DB function, and seed data done
 Resume file: None
-Next action: Execute plan 02-02 — create get_active_reports Postgres function and seed data
+Next action: `/gsd:verify-phase 2` to verify phase 02, then merge feature/api-layer → main

@@ -84,16 +84,21 @@ PostGIS query functions and the three API routes implementing full server-side l
 - Location fuzzing (±200m) applied in `insertReport()`, not inlined in the route
 - No IPs, no PII anywhere in logs or stored data
 
-#### 2.2 — Seed Data
+#### 2.2 — Seed Data [COMPLETE]
 ~200 fake Montreal illness reports for the demo.
 
 **Delivers:**
 - `supabase/seed.sql` — inserts ~200 reports distributed across Montreal neighborhoods (Plateau, Mile End, Rosemont, Verdun, NDG, etc.), varied illness types, created within last 7 days
+- `supabase/migrations/002_get_active_reports_function.sql` — Postgres function used by getActiveReports()
 - Mix of recovered and active reports (realistic ratio)
+- 160 active, 30 recovered, 10 expired in DB
+
+**Summary:** .planning/phases/02-api-layer/02-02-SUMMARY.md
 
 **Success criteria:**
-- `GET /api/heatmap` returns ~150+ active features after seed
-- Reports are geographically distributed, not clustered at one point
+- `GET /api/heatmap` returns ~150+ active features after seed ✓ (160 active)
+- Reports are geographically distributed, not clustered at one point ✓ (8 neighborhoods)
+- get_active_reports() function returns 160 features with weights 0.40–1.0 ✓
 
 ---
 
