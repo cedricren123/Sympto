@@ -370,15 +370,21 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
 
   return (
     <>
-      <div className="pointer-events-none fixed inset-0 z-[600]" />
-
+      {/* Modal overlay — click outside to close */}
       <div
-        className={`fixed bottom-0 left-0 right-0 z-[700] flex h-[75vh] flex-col rounded-t-2xl bg-white shadow-2xl transition-transform duration-300 ${
-          open ? "translate-y-0" : "translate-y-full"
+        className={`fixed inset-0 z-[700] flex items-center justify-center p-4 transition-all duration-300 ${
+          open ? "bg-black/40 backdrop-blur-sm" : "pointer-events-none bg-transparent"
         }`}
+        onClick={onClose}
       >
-        {/* Drag handle */}
-        <div className="mx-auto mt-3 mb-2 h-1 w-10 rounded-full bg-gray-300" />
+        {/* Modal card */}
+        <div
+          className={`relative flex w-full max-w-md flex-col rounded-2xl bg-white shadow-2xl transition-all duration-300 ${
+            open ? "scale-100 opacity-100" : "pointer-events-none scale-95 opacity-0"
+          }`}
+          style={{ maxHeight: "85vh" }}
+          onClick={(e) => e.stopPropagation()}
+        >
 
         {/* X close button */}
         <button
@@ -404,7 +410,7 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
 
         {/* Progress dots */}
         {step !== "success" && dotTotal > 0 && (
-          <div className="flex justify-center gap-2 py-2">
+          <div className="flex justify-center gap-2 pb-2 pt-10">
             {Array.from({ length: dotTotal }, (_, i) => i + 1).map((n) => (
               <div
                 key={n}
@@ -729,7 +735,7 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
 
         {/* Success screen */}
         {step === "success" && (
-          <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-8">
+          <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 pb-8 pt-12">
             <svg
               width="48"
               height="48"
@@ -770,7 +776,8 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
             </button>
           </div>
         )}
-      </div>
+        </div>{/* end modal card */}
+      </div>{/* end overlay */}
     </>
   );
 }

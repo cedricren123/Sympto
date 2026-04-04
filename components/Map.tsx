@@ -638,14 +638,6 @@ export default function HeatMapView() {
         Report illness
       </button>
 
-      {drawerOpen ? (
-        <button
-          className="pointer-events-auto fixed inset-0 z-[600] bg-black/35 backdrop-blur-[1px]"
-          onClick={() => setDrawerOpen(false)}
-          aria-label="Close report form"
-        />
-      ) : null}
-
       <ReportForm open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </div>
   );
