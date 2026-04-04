@@ -1,0 +1,11 @@
+-- Fix: Supabase Realtime UPDATE events not broadcast to anon subscribers on other clients.
+--
+-- Root cause: REPLICA IDENTITY DEFAULT only includes the PK in the old-record payload
+-- for UPDATE events. Supabase Realtime evaluates RLS against the old record before
+-- broadcasting. The anon SELECT policy checks expires_at and recovered_at — columns
+-- absent from a DEFAULT old record — so the policy evaluation fails and the event is
+-- silently dropped.
+--
+-- Fix: REPLICA IDENTITY FULL embeds all columns in the old record, so RLS can evaluate
+-- correctly and UPDATE events (e.g. recovery marking recovered_at) reach all subscribers.
+ALTER TABLE public.reports REPLICA IDENTITY FULL;
