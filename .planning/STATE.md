@@ -1,3 +1,17 @@
+---
+gsd_state_version: 1.0
+milestone: v1.0
+milestone_name: milestone
+status: executing
+stopped_at: Phase 1 planned — 1.1-PLAN.md and 1.2-PLAN.md created and checker-verified.
+last_updated: "2026-04-04T15:40:33.081Z"
+progress:
+  total_phases: 2
+  completed_phases: 0
+  total_plans: 2
+  completed_plans: 0
+---
+
 # Project State
 
 ## Project Reference
@@ -5,13 +19,16 @@
 See: .planning/PROJECT.md (updated 2026-04-04)
 
 **Core value:** A Montreal resident opens the app, sees a live heatmap of nearby illness reports, and can submit their own in under 30 seconds — no login, no personal data.
-**Current focus:** Phase 1 — Database Foundation
+**Current focus:** Phase 01 — database-foundation
 
 ## Current Position
 
+Phase: 01 (database-foundation) — EXECUTING
+Plan: 1 of 2
+
 - **Phase:** 1 of 5 — Database Foundation
 - **Plan:** Ready to execute (2 plans: 1.1, 1.2)
-- **Status:** Planned ✓
+- **Status:** Executing Phase 01
 
 ## Progress
 
