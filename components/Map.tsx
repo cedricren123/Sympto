@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HeatLatLngTuple, HeatLayer, Map as LeafletMap } from "leaflet";
 import { useRealtimeReports } from "@/hooks/useRealtimeReports";
+import ReportForm from "@/components/ReportForm";
 
 const MONTREAL_CENTER: [number, number] = [45.5019, -73.5674];
 const MONTREAL_ZOOM = 11;
@@ -30,6 +31,7 @@ export default function Map() {
   const map = useRef<LeafletMap | null>(null);
   const heatLayerRef = useRef<HeatLayer | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [isMapReady, setIsMapReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
 
@@ -244,9 +246,13 @@ export default function Map() {
         </svg>
       </button>
 
-      <button className="absolute bottom-8 left-1/2 z-[500] -translate-x-1/2 rounded-full bg-pink-500 px-8 py-4 text-base font-semibold text-white shadow-xl hover:bg-pink-600">
+      <button
+        onClick={() => setDrawerOpen(true)}
+        className="absolute bottom-8 left-1/2 z-[500] -translate-x-1/2 rounded-full bg-pink-500 px-8 py-4 text-base font-semibold text-white shadow-xl hover:bg-pink-600"
+      >
         Report illness
       </button>
+      <ReportForm open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </div>
   );
 }

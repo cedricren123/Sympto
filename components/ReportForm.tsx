@@ -1,0 +1,546 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+interface ReportFormProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+type Step = 1 | 2 | 3 | 4 | "success";
+
+const ILLNESS_OPTIONS = ["Cold", "Flu", "Gastro", "COVID", "Other"] as const;
+const SYMPTOM_OPTIONS = [
+  "Fever",
+  "Cough",
+  "Runny nose",
+  "Sore throat",
+  "Nausea/vomiting",
+  "Diarrhea",
+  "Fatigue",
+  "Headache",
+  "Body aches",
+  "Shortness of breath",
+] as const;
+
+interface NominatimResult {
+  place_id: number;
+  display_name: string;
+  lat: string;
+  lon: string;
+}
+
+export default function ReportForm({ open, onClose }: ReportFormProps) {
+  const [step, setStep] = useState<Step>(1);
+  const [knowsIllness, setKnowsIllness] = useState<boolean | null>(null);
+  const [illnessType, setIllnessType] = useState<string | null>(null);
+  const [symptoms, setSymptoms] = useState<string[]>([]);
+  const [lat, setLat] = useState<number | null>(null);
+  const [lng, setLng] = useState<number | null>(null);
+  const [recoveryCode, setRecoveryCode] = useState<string>("");
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [copying, setCopying] = useState(false);
+
+  // Step 3 mini-map state
+  const miniMapRef = useRef<import("leaflet").Map | null>(null);
+  const markerRef = useRef<import("leaflet").Marker | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<NominatimResult[]>([]);
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Step 4 submit state
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Reset state when drawer closes
+  useEffect(() => {
+    if (!open) {
+      setStep(1);
+      setKnowsIllness(null);
+      setIllnessType(null);
+      setSymptoms([]);
+      setLat(null);
+      setLng(null);
+      setRecoveryCode("");
+      setSubmitError(null);
+      setCopying(false);
+      setSearchQuery("");
+      setSearchResults([]);
+      setIsSubmitting(false);
+    }
+  }, [open]);
+
+  // Initialize mini-map when step 3 is reached
+  useEffect(() => {
+    if (step !== 3) {
+      // Cleanup map when leaving step 3
+      if (miniMapRef.current) {
+        miniMapRef.current.remove();
+        miniMapRef.current = null;
+        markerRef.current = null;
+      }
+      return;
+    }
+
+    let isActive = true;
+
+    const initMiniMap = async () => {
+      if (miniMapRef.current) return;
+
+      const leafletModule = await import("leaflet");
+      await import("leaflet/dist/leaflet.css");
+      const L = leafletModule.default;
+
+      if (!isActive) return;
+
+      const container = document.getElementById("report-mini-map");
+      if (!container) return;
+
+      const mapInstance = L.map(container, {
+        center: [45.5019, -73.5674],
+        zoom: 13,
+        zoomControl: true,
+        attributionControl: false,
+      });
+      miniMapRef.current = mapInstance;
+
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png", {
+        subdomains: ["a", "b", "c", "d"],
+        maxZoom: 19,
+      }).addTo(mapInstance);
+
+      // Try geolocation
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          if (!isActive || !miniMapRef.current) return;
+          const { latitude, longitude } = position.coords;
+          miniMapRef.current.flyTo([latitude, longitude], 15, { animate: true, duration: 0.8 });
+
+          const marker = L.marker([latitude, longitude], { draggable: true });
+          marker.addTo(miniMapRef.current);
+          markerRef.current = marker;
+          setLat(latitude);
+          setLng(longitude);
+
+          marker.on("dragend", () => {
+            const latlng = marker.getLatLng();
+            setLat(latlng.lat);
+            setLng(latlng.lng);
+          });
+        },
+        () => {
+          // Geolocation denied — map stays on Montreal center, no pin (D-06)
+        }
+      );
+    };
+
+    void initMiniMap();
+
+    return () => {
+      isActive = false;
+      if (miniMapRef.current) {
+        miniMapRef.current.remove();
+        miniMapRef.current = null;
+        markerRef.current = null;
+      }
+    };
+  }, [step]);
+
+  // Nominatim search debounce
+  useEffect(() => {
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+
+    if (!searchQuery.trim()) {
+      setSearchResults([]);
+      return;
+    }
+
+    searchDebounceRef.current = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({
+          q: searchQuery,
+          format: "json",
+          countrycodes: "ca",
+          limit: "5",
+          viewbox: "-74.1,45.35,-73.3,45.75",
+          bounded: "1",
+        });
+        const response = await fetch(
+          `https://nominatim.openstreetmap.org/search?${params.toString()}`,
+          { headers: { "User-Agent": "Sympto/1.0" } }
+        );
+        if (response.ok) {
+          const results = (await response.json()) as NominatimResult[];
+          setSearchResults(results);
+        }
+      } catch {
+        // Silent fail on search error
+      }
+    }, 400);
+
+    return () => {
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    };
+  }, [searchQuery]);
+
+  function handleSelectSearchResult(result: NominatimResult) {
+    const resultLat = parseFloat(result.lat);
+    const resultLng = parseFloat(result.lon);
+
+    if (miniMapRef.current) {
+      miniMapRef.current.flyTo([resultLat, resultLng], 15, { animate: true, duration: 0.8 });
+
+      // Place or move marker
+      if (markerRef.current) {
+        markerRef.current.setLatLng([resultLat, resultLng]);
+      } else {
+        import("leaflet").then((leafletModule) => {
+          const L = leafletModule.default;
+          if (!miniMapRef.current) return;
+          const marker = L.marker([resultLat, resultLng], { draggable: true });
+          marker.addTo(miniMapRef.current);
+          markerRef.current = marker;
+          marker.on("dragend", () => {
+            const latlng = marker.getLatLng();
+            setLat(latlng.lat);
+            setLng(latlng.lng);
+          });
+        }).catch(() => {});
+      }
+    }
+
+    setLat(resultLat);
+    setLng(resultLng);
+    setSearchQuery("");
+    setSearchResults([]);
+  }
+
+  async function handleSubmit() {
+    if (lat === null || lng === null) return;
+    setIsSubmitting(true);
+    setSubmitError(null);
+
+    try {
+      const response = await fetch("/api/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          illness_type: illnessType ?? null,
+          symptoms,
+          lat,
+          lng,
+        }),
+      });
+
+      if (!response.ok) {
+        setSubmitError("Something went wrong — please try again");
+        setIsSubmitting(false);
+        return;
+      }
+
+      const data = (await response.json()) as { recoveryCode: string };
+      setRecoveryCode(data.recoveryCode);
+      setStep("success");
+    } catch {
+      console.error("Report submission failed");
+      setSubmitError("Something went wrong — please try again");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleCopyCode() {
+    await navigator.clipboard.writeText(recoveryCode);
+    setCopying(true);
+    setTimeout(() => setCopying(false), 2000);
+  }
+
+  function toggleSymptom(symptom: string) {
+    setSymptoms((prev) =>
+      prev.includes(symptom) ? prev.filter((s) => s !== symptom) : [...prev, symptom]
+    );
+  }
+
+  const isStep = (s: Step) => step === s;
+
+  return (
+    <>
+      {/* Overlay — pointer-events-none so map underneath stays interactive */}
+      <div className="pointer-events-none fixed inset-0 z-[600]" />
+
+      {/* Drawer panel */}
+      <div
+        className={`fixed bottom-0 left-0 right-0 z-[700] flex h-[75vh] flex-col rounded-t-2xl bg-white shadow-2xl transition-transform duration-300 ${
+          open ? "translate-y-0" : "translate-y-full"
+        }`}
+      >
+        {/* Drag handle */}
+        <div className="mx-auto mt-3 mb-2 h-1 w-10 rounded-full bg-gray-300" />
+
+        {/* X close button */}
+        <button
+          onClick={onClose}
+          className="absolute top-3 right-4 flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-gray-500"
+          aria-label="Close"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+
+        {/* Step progress dots (steps 1–4 only) */}
+        {step !== "success" && (
+          <div className="flex justify-center gap-2 py-2">
+            {([1, 2, 3, 4] as const).map((s) => (
+              <div
+                key={s}
+                className={`h-2 w-2 rounded-full ${
+                  step === s ? "bg-pink-500" : "bg-gray-200"
+                }`}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Step 1 — Know your illness? */}
+        {isStep(1) && (
+          <div className="flex flex-1 flex-col overflow-y-auto px-4 py-4">
+            <h2 className="text-lg font-semibold text-gray-900">What&apos;s going on?</h2>
+            <p className="mb-6 text-sm text-gray-500">Help us track what&apos;s spreading</p>
+            <div className="flex flex-col gap-3">
+              <button
+                className="min-h-[56px] w-full rounded-2xl border-2 border-gray-200 bg-white px-4 py-4 text-left text-base font-medium text-gray-800 active:bg-gray-50"
+                onClick={() => {
+                  setKnowsIllness(true);
+                  setStep(2);
+                }}
+              >
+                I know what I have
+              </button>
+              <button
+                className="min-h-[56px] w-full rounded-2xl border-2 border-gray-200 bg-white px-4 py-4 text-left text-base font-medium text-gray-800 active:bg-gray-50"
+                onClick={() => {
+                  setKnowsIllness(false);
+                  setStep(2);
+                }}
+              >
+                I just have symptoms
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Step 2 */}
+        {isStep(2) && knowsIllness === true && (
+          <div className="flex flex-1 flex-col overflow-y-auto px-4 py-4">
+            <h2 className="mb-4 text-lg font-semibold text-gray-900">What do you have?</h2>
+            <div className="grid grid-cols-2 gap-3">
+              {ILLNESS_OPTIONS.map((illness) => (
+                <button
+                  key={illness}
+                  className={`flex min-h-[64px] items-center justify-center rounded-2xl border-2 p-4 text-center text-base font-medium ${
+                    illness === "Other" ? "col-span-2" : ""
+                  } ${
+                    illnessType === illness
+                      ? "border-pink-500 bg-pink-50 text-pink-700"
+                      : "border-gray-200 bg-white text-gray-800"
+                  }`}
+                  onClick={() => setIllnessType(illness)}
+                >
+                  {illness}
+                </button>
+              ))}
+            </div>
+            <div className="mt-auto pt-4">
+              <button
+                className="w-full rounded-full bg-pink-500 py-4 text-base font-semibold text-white active:bg-pink-600 disabled:opacity-40"
+                disabled={illnessType === null}
+                onClick={() => setStep(3)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+
+        {isStep(2) && knowsIllness === false && (
+          <div className="flex flex-1 flex-col overflow-y-auto px-4 py-4">
+            <h2 className="mb-4 text-lg font-semibold text-gray-900">What are you feeling?</h2>
+            <div className="flex flex-wrap gap-2">
+              {SYMPTOM_OPTIONS.map((symptom) => (
+                <button
+                  key={symptom}
+                  className={`flex min-h-[44px] items-center rounded-full border-2 px-4 py-2 text-sm font-medium ${
+                    symptoms.includes(symptom)
+                      ? "border-pink-500 bg-pink-100 text-pink-700"
+                      : "border-gray-200 bg-white text-gray-700"
+                  }`}
+                  onClick={() => toggleSymptom(symptom)}
+                >
+                  {symptom}
+                </button>
+              ))}
+            </div>
+            <div className="mt-auto pt-4">
+              <button
+                className="w-full rounded-full bg-pink-500 py-4 text-base font-semibold text-white active:bg-pink-600 disabled:opacity-40"
+                disabled={symptoms.length === 0}
+                onClick={() => setStep(3)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Step 3 — Location confirmation */}
+        {isStep(3) && (
+          <div className="flex flex-1 flex-col overflow-y-auto px-4 py-4">
+            <h2 className="text-lg font-semibold text-gray-900">Confirm your location</h2>
+            <p className="mb-4 text-sm text-gray-500">
+              Drag the pin to adjust. Your exact address is never stored.
+            </p>
+
+            {/* Search input */}
+            <div className="relative mb-3">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search area or address..."
+                className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm"
+              />
+              {searchResults.length > 0 && (
+                <div className="absolute z-10 mt-1 w-full rounded-xl border border-gray-200 bg-white shadow-lg">
+                  {searchResults.map((result) => (
+                    <button
+                      key={result.place_id}
+                      className="w-full px-4 py-3 text-left text-sm text-gray-800 hover:bg-gray-50 first:rounded-t-xl last:rounded-b-xl"
+                      onClick={() => handleSelectSearchResult(result)}
+                    >
+                      {result.display_name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Mini-map container */}
+            <div
+              id="report-mini-map"
+              className="relative h-48 w-full overflow-hidden rounded-xl border border-gray-200"
+            />
+
+            <div className="mt-4">
+              <button
+                className="w-full rounded-full bg-pink-500 py-4 text-base font-semibold text-white active:bg-pink-600 disabled:opacity-40"
+                disabled={lat === null || lng === null}
+                onClick={() => setStep(4)}
+              >
+                Use this location
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Step 4 — Submit */}
+        {isStep(4) && (
+          <div className="flex flex-1 flex-col overflow-y-auto px-4 py-4">
+            <h2 className="mb-4 text-lg font-semibold text-gray-900">Ready to report?</h2>
+
+            {/* Summary card */}
+            <div className="mb-4 rounded-2xl bg-gray-50 p-4 text-sm text-gray-700">
+              {illnessType ? (
+                <p>
+                  <span className="font-medium">Illness:</span> {illnessType}
+                </p>
+              ) : (
+                <p>
+                  <span className="font-medium">Symptoms:</span> {symptoms.length} selected
+                </p>
+              )}
+              <p className="mt-1">
+                <span className="font-medium">Location:</span> confirmed
+              </p>
+            </div>
+
+            {submitError && (
+              <div className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+                {submitError}
+              </div>
+            )}
+
+            <div className="mt-auto">
+              <button
+                className="flex w-full items-center justify-center rounded-full bg-pink-500 py-4 text-base font-semibold text-white active:bg-pink-600 disabled:opacity-40"
+                disabled={isSubmitting}
+                onClick={() => void handleSubmit()}
+              >
+                {isSubmitting ? (
+                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                ) : (
+                  "Submit report"
+                )}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Success screen */}
+        {step === "success" && (
+          <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-8">
+            {/* Checkmark SVG */}
+            <svg
+              width="48"
+              height="48"
+              viewBox="0 0 48 48"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="mb-4"
+            >
+              <circle cx="24" cy="24" r="24" fill="#fce7f3" />
+              <path
+                d="M14 24l8 8 12-14"
+                stroke="#ec4899"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+
+            <h2 className="mb-4 text-center text-xl font-bold text-gray-900">
+              Report submitted!
+            </h2>
+
+            <div className="mb-3 w-full rounded-2xl bg-pink-50 px-6 py-4">
+              <p className="text-center text-3xl font-mono font-bold tracking-widest text-pink-600">
+                {recoveryCode}
+              </p>
+            </div>
+
+            <p className="mb-6 text-center text-sm text-gray-500">
+              Save this code to remove your report later
+            </p>
+
+            <button
+              className="rounded-full border-2 border-pink-500 px-6 py-3 text-sm font-semibold text-pink-600"
+              onClick={() => void handleCopyCode()}
+            >
+              {copying ? "Copied!" : "Copy code"}
+            </button>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
