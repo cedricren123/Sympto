@@ -1,5 +1,5 @@
-import Map from "@/components/Map";
+import { SpiralDemo } from "@/components/ui/demo";
 
 export default function Home() {
-  return <Map />;
+  return <SpiralDemo />;
 }
