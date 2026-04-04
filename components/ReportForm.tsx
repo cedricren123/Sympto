@@ -143,13 +143,19 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
         maxZoom: 19,
       }).addTo(mapInstance);
 
+      const customIcon = L.icon({
+        iconUrl: "/map-pin.png",
+        iconSize: [32, 40],
+        iconAnchor: [16, 40],
+      });
+
       navigator.geolocation.getCurrentPosition(
         (position) => {
           if (!isActive || !miniMapRef.current) return;
           const { latitude, longitude } = position.coords;
           miniMapRef.current.flyTo([latitude, longitude], 15, { animate: true, duration: 0.8 });
 
-          const marker = L.marker([latitude, longitude], { draggable: true });
+          const marker = L.marker([latitude, longitude], { draggable: true, icon: customIcon });
           marker.addTo(miniMapRef.current);
           markerRef.current = marker;
           setLat(latitude);
@@ -229,7 +235,12 @@ export default function ReportForm({ open, onClose }: ReportFormProps) {
         import("leaflet").then((leafletModule) => {
           const L = leafletModule.default;
           if (!miniMapRef.current) return;
-          const marker = L.marker([resultLat, resultLng], { draggable: true });
+          const customIcon = L.icon({
+            iconUrl: "/map-pin.png",
+            iconSize: [32, 40],
+            iconAnchor: [16, 40],
+          });
+          const marker = L.marker([resultLat, resultLng], { draggable: true, icon: customIcon });
           marker.addTo(miniMapRef.current);
           markerRef.current = marker;
           marker.on("dragend", () => {
