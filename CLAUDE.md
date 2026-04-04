@@ -54,9 +54,10 @@ Environment: copy `.env.example` to `.env.local` and fill in `NEXT_PUBLIC_SUPABA
 - **Cedric:** `app/` (UI pages/layout), `components/`, `public/`
 - **Shared (coordinate first):** `package.json`, `.env.example`, `README.md`, `tailwind.config.ts`, `next.config.ts`
 
-## Repo Rules
+## Rules
 
-Always follow `.claude/rules/git-workflow.md` before touching Git. Key points: never push to `main` directly, use `feature/<short-description>` branches, stage specific files only (never `git add .`).
+Before any Git operation, read and follow .claude/rules/git-workflow.md exactly.
+This applies to all agents including GSD sub-agents during discuss, plan, execute, and verify phases.
 
 ## Git Automation
 
