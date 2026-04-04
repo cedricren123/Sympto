@@ -487,7 +487,10 @@ export default function HeatMapView() {
         </div>
       ) : null}
 
-      <div className="absolute left-4 top-4 z-[700] flex max-w-[calc(100vw-2rem)] items-center gap-3">
+      <div
+        className="absolute left-4 z-[700] flex max-w-[calc(100vw-2rem)] items-center gap-3"
+        style={{ top: "max(1rem, calc(env(safe-area-inset-top) + 0.5rem))" }}
+      >
         <MenuToggleButton open={sidePanelOpen} onToggle={() => setSidePanelOpen((prev) => !prev)} />
 
         <div
