@@ -5,12 +5,41 @@
       "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" commit \"docs: initialize project\" --files \".planning/PROJECT.md\")",
       "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" commit \"chore: add project config\" --files \".planning/config.json\")",
       "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" commit \"docs: add requirements and roadmap\" --files \".planning/REQUIREMENTS.md .planning/ROADMAP.md .planning/STATE.md\")",
+      "Skill(gsd:discuss-phase)",
+      "Skill(gsd:set-profile)",
       "WebSearch",
       "Bash(curl -s \"https://tiles.stadiamaps.com/styles/alidade_smooth_dark.json?api_key=undefined\")",
       "Bash(python3 -c \"import json,sys; d=json.load\\(sys.stdin\\); sources=d.get\\('sources',{}\\); [print\\(k, ':', v.get\\('tiles',v.get\\('url',''\\)\\)[:150] if isinstance\\(v,dict\\) else ''\\) for k,v in sources.items\\(\\)]\")",
+      "Bash(npm install:*)",
+      "Bash(npm list:*)",
       "Bash(npm run:*)",
-      "Skill(gsd:set-profile)",
-      "Bash(node:*)"
+      "Bash(node:*)",
+      "Bash(curl -s http://localhost:3000)",
+      "Read(//Users/sebastienrenard/Documents/CS Work/Claude_Test/CBC Hackathon/Sympto/**)",
+      "Bash(wait echo:*)",
+      "Bash(npx create-next-app@latest . --typescript --tailwind --eslint --app --disable-git --yes)",
+      "Bash(npx create-next-app@latest . --typescript --tailwind --eslint --app --disable-git --yes --project-name sympto)",
+      "Bash(npx create-next-app@latest /tmp/sympto-scaffold --typescript --tailwind --eslint --app --disable-git --yes)",
+      "Bash(cp -r /tmp/sympto-scaffold/app \"/Users/sebastienrenard/Documents/CS Work/Claude_Test/CBC Hackathon/Sympto/\")",
+      "Bash(cp -r /tmp/sympto-scaffold/public \"/Users/sebastienrenard/Documents/CS Work/Claude_Test/CBC Hackathon/Sympto/\")",
+      "Bash(cp /tmp/sympto-scaffold/package.json /tmp/sympto-scaffold/package-lock.json /tmp/sympto-scaffold/tsconfig.json /tmp/sympto-scaffold/next.config.ts /tmp/sympto-scaffold/postcss.config.mjs /tmp/sympto-scaffold/eslint.config.mjs /tmp/sympto-scaffold/next-env.d.ts \"/Users/sebastienrenard/Documents/CS Work/Claude_Test/CBC Hackathon/Sympto/\")",
+      "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" roadmap update-plan-progress --phase \"01\" --plan \"1.1\" --status \"complete\")",
+      "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" roadmap update-plan-progress --help)",
+      "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" roadmap)",
+      "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" roadmap update-plan-progress \"01\" \"1.1\" \"complete\")",
+      "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" roadmap update-plan-progress \"01\" \"1.2\" \"complete\")",
+      "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" roadmap update-plan-progress --phase \"02\" --plan \"02\" --status \"complete\")",
+      "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" state update --phase \"02\" --plan \"2\" --status \"complete\")",
+      "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" config-set model_profile budget)",
+      "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" config-get model_profile)",
+      "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" commit \"fix\\(02-api-layer\\): revise plans based on checker feedback\" --files .planning/phases/02-api-layer/02.1-PLAN.md .planning/phases/02-api-layer/02.2-PLAN.md)",
+      "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" commit \"docs\\(02\\): add phase 2 plans\" --files \".planning/phases/02-api-layer/02.1-PLAN.md .planning/phases/02-api-layer/02.2-PLAN.md\")",
+      "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" --help)",
+      "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\")",
+      "Bash(node \".claude/get-shit-done/bin/gsd-tools.cjs\" state --help)"
     ]
-  }
+  },
+  "enabledMcpjsonServers": [
+    "supabase"
+  ]
 }
