@@ -1,5 +1,5 @@
 {
-  "name": "sympto-scaffold",
+  "name": "sympto",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -11,6 +11,9 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.101.1",
+    "@types/leaflet": "^1.9.21",
+    "leaflet": "^1.9.4",
+    "leaflet.heat": "^0.2.0",
     "maplibre-gl": "^5.22.0",
     "next": "16.2.2",
     "react": "19.2.4",
