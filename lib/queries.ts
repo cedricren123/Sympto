@@ -27,7 +27,11 @@ export async function getActiveReports(): Promise<HeatmapFeature[]> {
     return {
       type: 'Feature' as const,
       geometry: { type: 'Point' as const, coordinates: [row.lng, row.lat] },
-      properties: { weight, illness_type: row.illness_type_name ?? null },
+      properties: {
+        weight,
+        illness_type: row.illness_type_name ?? null,
+        created_at: row.created_at,
+      },
     }
   })
 }

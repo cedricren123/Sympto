@@ -28,5 +28,6 @@ export interface HeatmapFeature {
   properties: {
     weight: number              // 0–1 recency weight for heatmap intensity
     illness_type?: string | null
+    created_at?: string | null
   }
 }
